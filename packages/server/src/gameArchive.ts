@@ -13,13 +13,13 @@
 //   GAME_ARCHIVE_BRANCH   default: game-archive
 import type { BuiltRecord } from './localReplays'
 
-type Fetch = (url: string, init?: Record<string, unknown>) => Promise<{ ok: boolean; status: number; json(): Promise<any>; text(): Promise<string> }>
+export type Fetch = (url: string, init?: Record<string, unknown>) => Promise<{ ok: boolean; status: number; json(): Promise<any>; text(): Promise<string> }>
 
 const repo = (): string => process.env.GAME_ARCHIVE_REPO || 'BarelyCoded/Untested-realm'
-const branch = (): string => process.env.GAME_ARCHIVE_BRANCH || 'game-archive'
+export const branch = (): string => process.env.GAME_ARCHIVE_BRANCH || 'game-archive'
 export const hostedArchiveOn = (): boolean => !!process.env.GAME_ARCHIVE_TOKEN && /^[\w.-]+\/[\w.-]+$/.test(repo())
 
-async function gh(fetchImpl: Fetch, method: string, path: string, body?: unknown): Promise<{ status: number; data: any }> {
+export async function gh(fetchImpl: Fetch, method: string, path: string, body?: unknown): Promise<{ status: number; data: any }> {
   const res = await fetchImpl(`https://api.github.com/repos/${repo()}${path}`, {
     method,
     headers: {
@@ -49,7 +49,7 @@ Each file holds the replay (decks, seed, actions), and where available the engin
 
 let branchReady = false
 /** make sure the archive branch exists; a new one starts from its own root commit, holding only a README */
-async function ensureBranch(f: Fetch): Promise<void> {
+export async function ensureBranch(f: Fetch): Promise<void> {
   if (branchReady) return
   const ref = await gh(f, 'GET', `/git/ref/heads/${branch()}`)
   if (ref.status === 200) { branchReady = true; return }

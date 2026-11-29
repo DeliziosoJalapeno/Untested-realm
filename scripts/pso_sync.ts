@@ -9,6 +9,9 @@
 //   - the app only ever reads the saved snapshot — no PSO call happens at play time;
 //   - on 429 it waits Retry-After once; on 5xx it stops (run it again later).
 // The key is personal: it is read from the PSO_API_KEY environment variable (or .env) and never saved.
+// On the hosted site the daily fetch is done by the server instead (packages/server/src/psoFetch.ts: GitHub's
+// runners get a Cloudflare challenge from PSO), and the "PSO stats" workflow runs this script with --from on
+// the answers it saved to the archive branch.
 //
 //   PSO_API_KEY=… npx tsx scripts/pso_sync.ts            refresh if there is a new release
 //   npx tsx scripts/pso_sync.ts --from <dir>             rebuild from saved raw answers (no network):

@@ -7,6 +7,7 @@ import { join, extname, resolve } from 'node:path'
 import { WebSocketServer, WebSocket } from 'ws'
 import { saveLocalReplay, isLoopback, buildRecord, localArchiveOn } from './localReplays'
 import { hostedArchiveOn, saveHostedReplay, archiveAllowed, hostedArchiveStatus, explain } from './gameArchive'
+import { startPsoFetch, psoFetchOn, psoFetchStatus } from './psoFetch'
 import { askClaude, claudeAccess, claudeEnabled, claudeModel, parseRequest, throttled, parseReviewRequest, reviewGame } from './claudeBot'
 import { users, sessions, decks as deckStore, collections as collectionStore, scenarios as scenarioStore, replays as replayStore, achievements as achievementStore, bugs as bugStore, type UserRow } from './db'
 import {
@@ -1390,7 +1391,7 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
     // --- local match archive: a game played on this machine is written to <repo>/match-replays ---
     //     On the hosted site (no disk) it is committed to the archive branch on GitHub instead: gameArchive.ts.
     if (path === '/api/local-replay' && method === 'GET')
-      return sendJson(res, 200, { enabled: (isLoopback(req) && localArchiveOn()) || hostedArchiveOn(), hosted: !(isLoopback(req) && localArchiveOn()) && hostedArchiveOn(), ...(hostedArchiveOn() ? { last: hostedArchiveStatus() } : {}) })
+      return sendJson(res, 200, { enabled: (isLoopback(req) && localArchiveOn()) || hostedArchiveOn(), hosted: !(isLoopback(req) && localArchiveOn()) && hostedArchiveOn(), ...(hostedArchiveOn() ? { last: hostedArchiveStatus() } : {}), ...(psoFetchOn() ? { pso: psoFetchStatus() } : {}) })
     if (path === '/api/local-replay' && method === 'POST') {
       if (isLoopback(req) && localArchiveOn()) {
         const out = saveLocalReplay(await readJsonBody(req, 4 * 1024 * 1024))
@@ -1886,4 +1887,5 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(PORT, () => {
   console.log(`Sorcery simulator server listening on http://localhost:${PORT} (ws: /ws)`)
+  startPsoFetch() // the daily Play Sorcery Online stats check (psoFetch.ts); off without PSO_API_KEY
 })

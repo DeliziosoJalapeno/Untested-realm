@@ -1,14 +1,14 @@
-# Play Sorcery Online statistics, once a day (scripts/pso_sync.ts).
-# It asks PSO's /releases first and downloads the analytics only when `releasedThrough` has changed
-# (PSO publishes about twice a month), sending If-None-Match with the ETags saved in the snapshot, and it
-# backs off on 429 / stops on 5xx. A new snapshot (packages/shared/src/cards/psoStats.json) is type-checked,
-# then committed to main, which redeploys Realmforge on Render.
-# Needs the repository secret PSO_API_KEY (Settings → Secrets and variables → Actions). Data: Play Sorcery
-# Online (https://playsorceryonline.com/), via https://realmdraft.net/analytics-developers.
+# Play Sorcery Online statistics → psoStats.json.
+# playsorceryonline.com sits behind Cloudflare, which challenges GitHub's runners, so this workflow never
+# calls PSO. The hosted server (it holds PSO_API_KEY) checks PSO at most once a day by PSO's rules and
+# commits the raw answers to the archive branch under pso/ (packages/server/src/psoFetch.ts). This
+# workflow picks a new release up from there, builds packages/shared/src/cards/psoStats.json with
+# scripts/pso_sync.ts --from, type-checks, and commits it to main, which redeploys Realmforge on Render.
+# Data: Play Sorcery Online (https://playsorceryonline.com/), via https://realmdraft.net/analytics-developers.
 name: PSO stats
 on:
   schedule:
-    - cron: '41 8 * * *' # 08:41 UTC, about 3:41 AM Eastern
+    - cron: '41 11,23 * * *' # twice a day; it only reads the archive branch
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,35 +23,45 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Look for a new release on the archive branch
+        id: look
+        run: |
+          git fetch --depth=1 origin game-archive
+          if ! git cat-file -e origin/game-archive:pso/state.json 2>/dev/null; then
+            echo "The server has not checked PSO yet (no pso/state.json on game-archive)." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "new=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git show origin/game-archive:pso/state.json > state.json
+          echo "Server's last check: $(node -p "const s=require('./state.json'); s.lastChecked+' — '+s.result")" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! git cat-file -e origin/game-archive:pso/releases.json 2>/dev/null; then
+            echo "new=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p raw
+          for f in releases cards meta sites; do
+            git show "origin/game-archive:pso/$f.json" > "raw/$f.json"
+            node -e "const e=(require('./state.json').etags||{})['$f']; if (e) console.log('etag: '+e)" > "raw/$f.hdr"
+          done
+          have=$(node -p "require('./packages/shared/src/cards/psoStats.json').releasedThrough")
+          got=$(node -p "require('./raw/releases.json').releasedThrough")
+          echo "Deployed stats: released through $have. Archive branch: released through $got."
+          if [ "$have" = "$got" ]; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
+        if: steps.look.outputs.new == 'true'
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --ignore-scripts
-      - name: Check for a new release
-        env:
-          PSO_API_KEY: ${{ secrets.PSO_API_KEY }}
-        run: |
-          if [ -z "$PSO_API_KEY" ]; then
-            echo "::error::The PSO_API_KEY repository secret is missing (Settings → Secrets and variables → Actions)."
-            exit 1
-          fi
-          npx tsx scripts/pso_sync.ts
-      - name: See whether the snapshot changed
-        id: diff
-        run: |
-          if git diff --quiet -- packages/shared/src/cards/psoStats.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          fi
+      - if: steps.look.outputs.new == 'true'
+        run: npm ci --ignore-scripts
+      - name: Build psoStats.json
+        if: steps.look.outputs.new == 'true'
+        run: npx tsx scripts/pso_sync.ts --from raw
       - name: Type-check before deploying
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.look.outputs.new == 'true'
         run: |
           (cd packages/shared && npx tsc --noEmit -p .)
           (cd packages/client && npx tsc --noEmit -p .)
       - name: Commit to main
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.look.outputs.new == 'true'
         run: |
           through=$(node -p "require('./packages/shared/src/cards/psoStats.json').releasedThrough")
           games=$(node -p "require('./packages/shared/src/cards/psoStats.json').totalGames")
