@@ -104,7 +104,9 @@ export async function checkPso(
   const pf = opts.psoFetch ?? (fetch as unknown as PsoFetch)
   const wait = opts.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
   try {
-    const state: PsoState = (await readState(ghf)) ?? { releasedThrough: psoInfo.releasedThrough }
+    const state: PsoState = (await readState(ghf)) ?? {}
+    // a snapshot pulled another way (scripts/pso_sync.ts by hand) may be newer than the last check here
+    if (!state.releasedThrough || psoInfo.releasedThrough > state.releasedThrough) state.releasedThrough = psoInfo.releasedThrough
     last = state
     if (!opts.force && state.lastChecked && now() - Date.parse(state.lastChecked) < DAY_MS) return 'checked already today'
     const next: PsoState = { ...state, lastChecked: new Date(now()).toISOString(), etags: { ...state.etags } }
