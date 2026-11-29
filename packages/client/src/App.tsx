@@ -49,6 +49,7 @@ import ReplayViewer from './components/ReplayViewer'
 import ReplaysPage from './components/ReplaysPage'
 import BugsAdminPage from './components/BugsAdminPage'
 import { startReplay, type ReplayRecord } from './replay'
+import { emptyUndoHistory, popUndo, pushUndo, type UndoHistory } from './undoHistory'
 import { loadCollection, ownedCopies, ripEriksCuriosa, syncCollectionOnSignIn, clearCollectionOnLogout, keepSealedPool } from './collection'
 import { markUnlocked, syncAchievementsOnSignIn, clearAchievementsOnLogout } from './achievements'
 import { AchievementToasts } from './components/Achievements'
@@ -294,7 +295,7 @@ export default function App() {
   // true while we're inside a TENTATIVE-ACTIVATE flow (Animist, Persecutor): the "↩ Go back" stays
   // available across ALL its prompts (not just the first), since nothing commits until the end.
   const tentFlowRef = useRef(false)
-  const localHistory = useRef<string[]>([])
+  const localHistory = useRef<UndoHistory>(emptyUndoHistory()) // take-backs, in step with the replay (undoHistory.ts)
   // chess clock (local modes only — online is server-authoritative): last wall-clock
   // ms we charged the running seat; `clockNow` just drives a 4Hz display re-render.
   const localClockTick = useRef(0)
@@ -644,9 +645,10 @@ export default function App() {
       return false
     }
     if (!session?.noAchv) { try { applyAchievements(JSON.parse(snapshot), local, actor, action) } catch { /* cosmetic */ } }
+    const recBefore = recordingRef.current?.actions.length ?? 0
     recordingRef.current?.actions.push({ seat: actor, action }) // for replay
     archiveIfOver(local)
-    pushLocalHistory0(snapshot)
+    pushLocalHistory0(snapshot, recBefore)
     bumpSession()
     return true
   }
@@ -677,10 +679,10 @@ export default function App() {
   }, [session])
 
   function localUndo() {
-    if (!localRef.current || localHistory.current.length === 0) return
+    if (!localRef.current || localHistory.current.snaps.length === 0) return
     invalidateBotThink() // a rolled-back position must not be answered by a stale worker reply
-    const restored = JSON.parse(localHistory.current.pop()!) as GameState
-    recordingRef.current?.actions.pop() // keep the replay log in step with the rolled-back state
+    // the recording is cut back with it, the computer's replies to the taken-back move included
+    const restored = JSON.parse(popUndo(localHistory.current, recordingRef.current?.actions)!) as GameState
     localRef.current = restored
     setSession((cur) => (cur?.local ? { ...cur, local: restored } : cur))
   }
@@ -722,7 +724,7 @@ export default function App() {
   /** begin a local pass-and-play (hotseat) session from a ready GameState. Shared by
    *  a fresh game (startHotseat) and a loaded scenario (startScenario). */
   function beginHotseatState(state: GameState, noAchv = false) {
-    localHistory.current = []
+    localHistory.current = emptyUndoHistory()
     recordingRef.current = null // scenarios (which reuse this) don't record; startHotseat sets it after
     reviewFlagsRef.current = []; archiveDifficultyRef.current = null; archivedEndRef.current = false
     postGameRef.current = {}; setGameReview(null); setArchiveNote(null)
@@ -806,9 +808,8 @@ export default function App() {
     await auth.pushScenario({ id: newDeckId(), name, isPublic, data: clone })
   }
 
-  function pushLocalHistory0(snapshot: string) {
-    localHistory.current.push(snapshot)
-    if (localHistory.current.length > 80) localHistory.current.shift()
+  function pushLocalHistory0(snapshot: string, recLen: number) {
+    pushUndo(localHistory.current, snapshot, recLen)
   }
 
   /** Write the current local game to the match archive on this machine (the dev server saves it under
@@ -941,7 +942,7 @@ export default function App() {
     const lesson = lessonById(lessonId) ?? puzzleById(lessonId)
     if (!lesson) return
     myDeckFromCollection.current = false
-    localHistory.current = []
+    localHistory.current = emptyUndoHistory()
     savedReplayIdRef.current = null
     recordingRef.current = null // lessons aren't recorded or archived
     reviewFlagsRef.current = []; archiveDifficultyRef.current = null; archivedEndRef.current = true
@@ -1029,7 +1030,7 @@ export default function App() {
   function startVsBot(myDeck: DeckList, botDeck: DeckList, clock: ClockConfig | null = null, stepBot = false, difficulty: 'fast' | 'thinking' | 'claude' = 'fast', secondSeer = false) {
     myDeckFromCollection.current = !!myDeck.fromCollection
     sealedReturnRef.current = false
-    localHistory.current = []
+    localHistory.current = emptyUndoHistory()
     savedReplayIdRef.current = null
     disposeBotWorker() // fresh worker (and plan cache) for the new game
     const seed = Math.floor(Math.random() * 0xffffffff)

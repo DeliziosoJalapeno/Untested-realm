@@ -20,7 +20,7 @@ import { grantedAbilities, effAttack, effDefence, effKeywords, isCarriableArtifa
 import { GRID_H, GRID_W, orthAdjacentWrapped, siteAt } from '../engine/grid'
 import { getCard } from '../cards/db'
 import { getScript, type CardScript, type TargetRef } from '../cards/scripts/registry'
-import { underEnemySiteEater } from './eval'
+import { underEnemySiteEater, evaluate } from './eval'
 import { cloneState } from '../engine/clone'
 
 // the fast state clone lives in the engine now (it dry-runs triggers too); re-exported for existing callers
@@ -212,9 +212,10 @@ function castTargetCombos(state: GameState, me: PlayerId, script: CardScript, ca
 /** flow entries that are caches or display state: they change on any action, even one that does nothing */
 const FLOW_NOISE = new Set(['disablerIndex', 'staticGrantIndex', 'areaReveal', 'manaBase'])
 /** Everything an ability could visibly change, cheaply: used to drop activations that do nothing. */
-function boardSig(s: GameState): string {
-  const u = Object.values(s.units).map((x) => `${x.id}${x.tapped ? 't' : ''}${x.damage}.${x.x}${x.y}${x.region}.${x.life ?? ''}.${x.carriedBy ?? ''}${x.silenced ? 's' : ''}${x.disabled ? 'd' : ''}`).join('|')
-  const a = Object.values(s.artifacts).map((x) => `${x.id}${x.tapped ? 't' : ''}${x.x}${x.y}${x.carriedBy ?? ''}`).join('|')
+function boardSig(s: GameState, keepTap?: { id: string; tapped: boolean }): string {
+  const tapped = (x: { id: string; tapped?: boolean }) => (keepTap && x.id === keepTap.id ? keepTap.tapped : !!x.tapped)
+  const u = Object.values(s.units).map((x) => `${x.id}${tapped(x) ? 't' : ''}${x.damage}.${x.x}${x.y}${x.region}.${x.life ?? ''}.${x.carriedBy ?? ''}${x.silenced ? 's' : ''}${x.disabled ? 'd' : ''}`).join('|')
+  const a = Object.values(s.artifacts).map((x) => `${x.id}${tapped(x) ? 't' : ''}${x.x}${x.y}${x.carriedBy ?? ''}`).join('|')
   const st = Object.values(s.sites).map((x) => `${x.id}${x.controller}${x.isRubble ? 'r' : ''}${x.trap ? 'f' : ''}`).join('|')
   const pl = s.players.map((p) => `${p.mana},${p.hand.length},${p.cemetery.length},${p.spellbook.length},${p.atlas.length}`).join('/')
   return `${s.nextId}#${s.prompts.length}#${s.winner ?? ''}#${pl}#${u}#${a}#${st}#${Object.keys(s.auras).length}#${JSON.stringify(s.flow ?? null, (k, v) => (FLOW_NOISE.has(k) ? undefined : v))}`
@@ -239,6 +240,19 @@ export function expandActions(state: GameState, player: PlayerId, opts?: { deadl
   const prompt = state.prompts[0]
   if (prompt && actingSeatFor(state, prompt.player) === player) {
     for (const choice of promptChoices(prompt, state)) push({ t: 'prompt', promptId: prompt.id, choice })
+    // "Choose any number of …" (When the Peaks Fell's sites, say): the choices above are none, each one
+    // alone, and all of them. All of them can carry a pick that hurts you (snow rolling over your own
+    // avatar), so also offer every pick that is better alone than none, together.
+    const d: any = prompt.data ?? {}
+    const cands: string[] = Array.isArray(d.candidates) ? d.candidates : []
+    if (prompt.kind === 'chooseTargets' && d.upTo !== false && (d.count ?? 1) > 1 && cands.length > 2) {
+      const valueOf = (choice: unknown) => { const e = out.find((x) => x.action.t === 'prompt' && JSON.stringify((x.action as any).choice) === JSON.stringify(choice)); return e ? evaluate(e.next, player) : null }
+      const none = valueOf([])
+      if (none !== null) {
+        const good = cands.filter((id) => { const v = valueOf([id]); return v !== null && v > none + 0.5 }).slice(0, d.count)
+        if (good.length > 1 && good.length < Math.min(cands.length, d.count)) push({ t: 'prompt', promptId: prompt.id, choice: good })
+      }
+    }
     return out
   }
 
@@ -373,7 +387,11 @@ export function expandActions(state: GameState, player: PlayerId, opts?: { deadl
       }
       // ability targets come via the follow-up prompt. One that resolves at once and changes nothing
       // (Toolbox with no spell it can pay for) is not a move: it only fills the log and the search's line.
-      { const a: Action = { t: 'activate', sourceId: src.id, ability: ab.key }; const next = tryAction(state, player, a); if (next && boardSig(next) !== (baseSig ??= boardSig(state))) out.push({ action: a, next }) }
+      // Nor is one whose only effect is tapping its source: Pathfinder's "Tap → if able, play the topmost
+      // site adjacent" with no void or rubble next to it spends the avatar's whole turn on nothing.
+      { const a: Action = { t: 'activate', sourceId: src.id, ability: ab.key }; const next = tryAction(state, player, a)
+        const was = state.units[src.id] ?? state.artifacts[src.id]
+        if (next && boardSig(next) !== (baseSig ??= boardSig(state)) && boardSig(next, { id: src.id, tapped: !!was?.tapped }) !== baseSig) out.push({ action: a, next }) }
     }
     // a face-down trap of mine (the bot only ever sees its OWN traps' real names) can be sprung
     if (state.sites[src.id]?.trap?.realName && canActivate(state, me, src.id, 'trap:spring') === null) {

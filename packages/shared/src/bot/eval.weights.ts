@@ -48,6 +48,10 @@ export interface EvalWeights {
   myDeathsDoor: number
   /** per step my death's-door avatar is from the nearest ENEMY unit (positive → flee the finisher). */
   fleeDeathsDoor: number
+  /** the distance the chase/flee terms count when that side has no minion on the board at all: one step
+   *  past the far corner of the realm. (It was 99, which made losing the last minion cost ~120 HP while the
+   *  foe was at death's door, or for an Interrogator, and the bot gave up its life to keep one.) */
+  noUnitDistance: number
   /** per point of enemy attack-power that can reach MY avatar next turn (penalty). */
   myAvatarExposed: number
   /** per point of MY attack-power that can reach the FOE avatar next turn (bonus — pressure). */
@@ -188,6 +192,7 @@ export const DEFAULT_WEIGHTS: EvalWeights = {
   interrogatorChase: 14, // strong approach gradient so the Interrogator marches at the enemy avatar
   myDeathsDoor: 50,
   fleeDeathsDoor: 3,
+  noUnitDistance: 8, // the realm is 5×4: no two squares are more than 7 steps apart
   foeAvatarThreatened: 6, // avatar aggression — kept
   interrogatorAggression: 20, // striking the enemy avatar IS the win condition (tax 3 or draw) — prized high
 

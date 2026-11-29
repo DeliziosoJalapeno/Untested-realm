@@ -691,6 +691,7 @@ function searchNode(state: GameState, me: PlayerId, cfg: SearchConfig, deadline:
     if (Date.now() > deadline || NODES > cfg.nodeBudget) TIMED_OUT = true // depth cap is a clean horizon; time/node bail is not
     const ended = clone(state)
     if (applyAction(ended, me, { t: 'endTurn' }).ok) {
+      settleMyEndOfTurn(ended, me) // its effects land before the score, even when time is up
       const replied = opponentBoardReply(clone(ended), me, cfg, deadline)
       const conduct = lastOwnTurn(replied, me) === lastOwnTurn(ended, me) ? 0 : avatarConduct(ended, me, w)
       return { val: evaluate(replied, me, w) + conduct + drawBonus, plan: { kind: 'act', action: { t: 'endTurn' }, next: { kind: 'end' } } }
@@ -730,14 +731,20 @@ function searchNode(state: GameState, me: PlayerId, cfg: SearchConfig, deadline:
   }
   // rank by RESOLVED effect (+ the action's own draw bonus) so spells/artifacts whose value hides behind
   // a target prompt OR a card draw aren't pruned before their consequences are applied.
+  const myAvatarId = state.players[me].avatarUnitId
+  const myAv = state.units[myAvatarId]
+  const avatarLow = !!myAv && (myAv.deathsDoor || (myAv.life ?? 20) <= 6)
   const scored = kids.map((c) => {
     const di = drawInfo(state, c.next, me)
     const own = ownBonus(c, di)
+    // with my avatar low, a move of it is ranked with this turn's end played out (only those few moves),
+    // so a clock-cut search that falls back on the ranking doesn't walk it into my own end-of-turn damage
+    const selfHarm = avatarLow && c.action.t === 'moveAttack' && c.action.unitId === myAvatarId && !unhurtByEndOfTurn(c.next, me, myAvatarId) ? 1000 : 0
     // only casts/activations hide value behind a prompt or a card draw → judge by RESOLVED effect. Moves,
     // attacks, site-plays resolve at once, so a cheap eval is accurate AND far cheaper — ranking every
     // move through a full prompt rollout is what blows the time budget (→ timeouts → re-plan-every-action).
     const resolve = (c.action.t === 'castSpell' || c.action.t === 'activate') && Date.now() < deadline
-    const s = (resolve ? resolvedEval(c.next, me, cfg, deadline) : evaluate(c.next, me, w)) + own
+    const s = (resolve ? resolvedEval(c.next, me, cfg, deadline) : evaluate(c.next, me, w)) + own - selfHarm
     return { c, di, own, s }
   })
   scored.sort((a, b) => b.s - a.s)
@@ -813,16 +820,41 @@ function voidSquares(state: GameState): { x: number; y: number }[] {
   return out
 }
 
-/** could any enemy board unit reach & strike `pt` next turn? (used to keep a Pathfinder move safe) */
+/** could any enemy board unit reach & strike `pt` next turn? (used to keep a Pathfinder move safe) A tapped
+ *  unit counts: it untaps before it moves again. */
 function enemyCanReach(state: GameState, me: PlayerId, pt: { x: number; y: number }): boolean {
   const foe = opponent(me)
   for (const u of Object.values(state.units)) {
-    if (u.controller !== foe || u.carriedBy || u.tapped) continue
+    if (u.controller !== foe || u.carriedBy) continue
     const kw = effKeywords(state, u)
     const reach = kw.immobile ? (kw.ranged ?? 1) : 1 + (kw.movement ?? 0) + (kw.ranged ?? 0)
     if (stepDistance(u, pt) <= reach) return true
   }
   return false
+}
+
+/** Answer my own prompts that ending the turn opened ("Order your end-of-turn effects"), with the fast
+ *  bot's answers, so what those effects do is part of the position being scored. A turn cut off by the
+ *  clock used to be scored with them still waiting: an Infernal Legion's end-of-turn damage never landed,
+ *  and the bot walked its death's-door avatar next to its own Legion. Bounded; mutates `s`. */
+function settleMyEndOfTurn(s: GameState, me: PlayerId): void {
+  for (let i = 0; i < 6 && s.winner === null && s.prompts[0] && actingSeatFor(s, s.prompts[0].player) === me; i++) {
+    let a: Action
+    try { a = botAction(s, me) } catch { return }
+    if (!applyAction(s, me, a).ok) return
+  }
+}
+
+/** does `me`'s avatar come through the end of this turn as it is now? (end-of-turn damage of my own, like
+ *  Infernal Legion's, counts) */
+function unhurtByEndOfTurn(state: GameState, me: PlayerId, avatarId: string): boolean {
+  const before = state.units[avatarId]
+  if (!before) return false
+  const s = clone(state)
+  if (!applyAction(s, me, { t: 'endTurn' }).ok) return true // can't end here (a prompt): nothing to see
+  settleMyEndOfTurn(s, me)
+  const after = s.units[avatarId]
+  return !!after && s.winner !== opponent(me) && (after.life ?? 0) >= (before.life ?? 0) && !(after.deathsDoor && !before.deathsDoor)
 }
 
 /** True for a Pathfinder-style avatar — one that plays its site via an ability (`noStandardSiteAction`)
@@ -869,9 +901,11 @@ function endTurnCleanup(state: GameState, me: PlayerId, cfg: SearchConfig): Acti
   if (bestCast) return bestCast.action
 
   // 3. Pathfinder / masked-Imposter: shuffle the avatar toward the nearest void, but only via a move
-  //    that gets it closer AND lands somewhere no enemy can hit it
+  //    that gets it closer AND lands somewhere no enemy can hit it, and that my own end of turn doesn't
+  //    hurt it (an Infernal Legion next door). Never at death's door, where any hit ends the game: the
+  //    void can wait.
   const avatar = avatarOf(state, me)
-  if (isPathfinderLike(avatar)) {
+  if (isPathfinderLike(avatar) && !avatar.deathsDoor) {
     const voids = voidSquares(state)
     if (voids.length) {
       const distTo = (u: { x: number; y: number }) => Math.min(...voids.map((v) => stepDistance(u, v)))
@@ -879,7 +913,7 @@ function endTurnCleanup(state: GameState, me: PlayerId, cfg: SearchConfig): Acti
       const move = scored
         .filter((s) => s.c.action.t === 'moveAttack' && (s.c.action as any).unitId === avatar.id && !(s.c.action as any).attack)
         .map((s) => ({ s, av: s.c.next.units[avatar.id] as UnitState | undefined }))
-        .filter((x) => x.av !== undefined && distTo(x.av) < now && !enemyCanReach(x.s.c.next, me, x.av))
+        .filter((x) => x.av !== undefined && distTo(x.av) < now && !enemyCanReach(x.s.c.next, me, x.av) && unhurtByEndOfTurn(x.s.c.next, me, avatar.id))
         .sort((a, b) => b.s.val - a.s.val)[0]
       if (move) return move.s.c.action
     }

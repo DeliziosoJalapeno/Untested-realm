@@ -74,10 +74,10 @@ function attackReachRaw(state: GameState, u: UnitState): number {
   return 1 + (kw.movement ?? 0) + (kw.ranged ?? 0)
 }
 
-/** Manhattan distance from `player`'s NEAREST board unit to `point` (a big constant if they have
- *  none) — the pull toward (or push from) a death's-door avatar. */
-function nearestUnitDistance(state: GameState, player: PlayerId, point: { x: number; y: number }): number {
-  let d = 99
+/** Manhattan distance from `player`'s NEAREST board unit to `point` (`none` — one step past the far
+ *  corner — if they have none) — the pull toward (or push from) a death's-door avatar. */
+function nearestUnitDistance(state: GameState, player: PlayerId, point: { x: number; y: number }, none: number): number {
+  let d = none
   for (const u of boardUnits(state, player)) d = Math.min(d, stepDistance(u, point))
   return d
 }
@@ -408,7 +408,7 @@ function explainEvalRaw(state: GameState, me: PlayerId, w: EvalWeights): EvalBre
     terms.interrogatorAggression = w.interrogatorAggression * reachingPower(state, me, foeAv) // in-range reward
     // approach gradient — pull my nearest unit toward the foe avatar so it MARCHES into strike range,
     // unless the foe is already at death's door (then chaseDeathsDoor below owns the pull).
-    if (!foeAv.deathsDoor) terms.interrogatorChase = -w.interrogatorChase * nearestUnitDistance(state, me, foeAv)
+    if (!foeAv.deathsDoor) terms.interrogatorChase = -w.interrogatorChase * nearestUnitDistance(state, me, foeAv, w.noUnitDistance)
   }
   // NOTE: for other pilots, closing on the enemy avatar is NOT a general goal — dealing damage is,
   // and razing an undefended site (which drains the foe's life) is often the better route.
@@ -423,11 +423,11 @@ function explainEvalRaw(state: GameState, me: PlayerId, w: EvalWeights): EvalBre
   // at 0, so without an explicit pull the bot never hunts the finisher (nor flees its own). ──
   if (foeAv.deathsDoor) {
     terms.foeDeathsDoor = w.foeDeathsDoor // a near-won position
-    terms.chaseDeathsDoor = -w.chaseDeathsDoor * nearestUnitDistance(state, me, foeAv) // close in for the kill
+    terms.chaseDeathsDoor = -w.chaseDeathsDoor * nearestUnitDistance(state, me, foeAv, w.noUnitDistance) // close in for the kill
   }
   if (myAv.deathsDoor) {
     terms.myDeathsDoor = -w.myDeathsDoor
-    terms.fleeDeathsDoor = w.fleeDeathsDoor * nearestUnitDistance(state, foe, myAv) // keep enemies at bay
+    terms.fleeDeathsDoor = w.fleeDeathsDoor * nearestUnitDistance(state, foe, myAv, w.noUnitDistance) // keep enemies at bay
   }
 
   // ── material ── enemy minions count `foeUnitFactor`× (killing them is worth more; they threaten more)
