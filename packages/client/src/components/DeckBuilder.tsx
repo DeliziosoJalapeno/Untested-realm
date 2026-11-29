@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   MIN_ATLAS,
   MIN_SPELLBOOK,
@@ -19,6 +19,7 @@ import { useMobileMode } from '../mobile'
 import CardImg, { CardHover } from './CardImg'
 import DeckStats from './DeckStats'
 import CardSearch from './CardSearch'
+import { cardsInSleeved, describeInUse, loadSleeved, setSleeved, subscribeSleeved } from '../paperDecks'
 
 // Roles shown in the deck-analysis coverage readout (label → tag). No warnings —
 // a 0 just reads as 0, since Sorcery decks legitimately skip whole categories.
@@ -121,6 +122,22 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
     }
     return base
   }, [current, collectionMode, collection])
+  // 🧤 decks built in paper (paperDecks.ts): is this one, and which of its cards are in the others
+  const [sleevedRev, setSleevedRev] = useState(0)
+  useEffect(() => subscribeSleeved(() => setSleevedRev((r) => r + 1)), [])
+  const isSleeved = useMemo(() => loadSleeved().has(current.name), [current.name, sleevedRev])
+  const inUse = useMemo(() => cardsInSleeved(decks, current.name), [decks, current.name, sleevedRev])
+  const sharedCount = useMemo(() => {
+    let n = 0
+    for (const pile of [current.spellbook, current.atlas, current.collection ?? {}]) for (const name of Object.keys(pile)) if (inUse.has(name)) n++
+    return n
+  }, [current, inUse])
+  /** the "in Cold Snap ×2" tag on a deck row, when another sleeved deck uses that card */
+  const usedTag = (name: string) => {
+    const uses = inUse.get(name)
+    if (!uses) return null
+    return <span className="db-inuse" title={`Also sleeved in: ${describeInUse(uses)}`}>🧤 {describeInUse(uses)}</span>
+  }
   const spellCount = Object.values(current.spellbook).reduce((a, b) => a + b, 0)
   const siteCount = Object.values(current.atlas).reduce((a, b) => a + b, 0)
   const collCount = Object.values(current.collection ?? {}).reduce((a, b) => a + b, 0)
@@ -195,6 +212,9 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
           </button>
         )}
         <button onClick={() => setShowImport(!showImport)}>Import / Export</button>
+        <label className={`db-sleeved${isSleeved ? ' on' : ''}`} title="Mark this deck as built in paper. Its cards are then flagged in your other builds, so you can see which copies are already in a deck box.">
+          <input type="checkbox" data-sleeved checked={isSleeved} onChange={(e) => setSleeved(current.name, e.target.checked)} /> 🧤 Sleeved in paper
+        </label>
       </div>
 
       {showImport && (
@@ -268,6 +288,7 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
               {Object.entries(current.spellbook).map(([n, c]) => (
                 <div key={n} className="db-row" onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(null)}>
                   <span>{c}× {n}</span>
+                  {usedTag(n)}
                   {printingsFor(n).length > 0 && <button title="Choose art" className={current.art?.[n] ? 'art-on' : ''} onClick={() => setArtPick(n)}>🎨</button>}
                   <button onClick={() => removeCard('spellbook', n)}>−</button>
                 </div>
@@ -276,6 +297,7 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
               {Object.entries(current.atlas).map(([n, c]) => (
                 <div key={n} className="db-row" onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(null)}>
                   <span>{c}× {n}</span>
+                  {usedTag(n)}
                   {printingsFor(n).length > 0 && <button title="Choose art" className={current.art?.[n] ? 'art-on' : ''} onClick={() => setArtPick(n)}>🎨</button>}
                   <button onClick={() => removeCard('atlas', n)}>−</button>
                 </div>
@@ -288,6 +310,7 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
               {Object.entries(current.collection ?? {}).map(([n, c]) => (
                 <div key={n} className="db-row" onMouseEnter={() => setHover(n)} onMouseLeave={() => setHover(null)}>
                   <span>{c}× {n}</span>
+                  {usedTag(n)}
                   {printingsFor(n).length > 0 && <button title="Choose art" className={current.art?.[n] ? 'art-on' : ''} onClick={() => setArtPick(n)}>🎨</button>}
                   <button onClick={() => removeCard('collection', n)}>−</button>
                 </div>
@@ -303,6 +326,11 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
               </div>
             ))}
             {problems.length === 0 && <div className="okmsg">Deck is legal ✓</div>}
+            {sharedCount > 0 && (
+              <div className="db-sharednote" title="Cards in this deck that one of your other sleeved decks is using — see the 🧤 tags above">
+                🧤 {sharedCount} card{sharedCount === 1 ? '' : 's'} here {sharedCount === 1 ? 'is' : 'are'} also in your other sleeved decks
+              </div>
+            )}
           </div>
         </div>
 

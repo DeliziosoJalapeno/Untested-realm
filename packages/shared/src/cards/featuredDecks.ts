@@ -997,6 +997,73 @@ export const featuredDecks: DeckList[] = [
       "Sleep": 1
     }
   },
+  // Bone Tide (paper): the copy the user has sleeved (spreadsheet, bone-tide.txt), so it can be played and
+  // marked as built in paper. The Bone Tide above is the Realmforge test of the Skeleton engine.
+  {
+    "name": "Bone Tide (paper)",
+    "avatar": "Necromancer",
+    "spellbook": {
+      "Toolbox": 3,
+      "Kiss of Death": 3,
+      "Bone Spear": 3,
+      "Thunderstorm": 2,
+      "Chain Lightning": 1,
+      "Ice Lance": 1,
+      "Overflow": 2,
+      "Riptide": 2,
+      "Blink": 3,
+      "Displace": 2,
+      "Swap": 2,
+      "Novice Necromancer": 4,
+      "Apprentice Wizard": 4,
+      "Coy Nixie": 1,
+      "Cloud Spirit": 1,
+      "Stygian Archers": 1,
+      "Mesmer Demon": 3,
+      "Deep-Sea Mermaids": 3,
+      "Phase Assassin": 3,
+      "Accursed Albatross": 2,
+      "Gnarled Wendigo": 3,
+      "Grim Reaper": 1,
+      "Pied Piper of Hameln": 1,
+      "Daperyll Vampire": 2,
+      "Riddle Sphinx": 1,
+      "Hounds of Ondaros": 1,
+      "Dormant Monstrosity": 1,
+      "Winter Nymph": 3,
+      "Diluvian Kraken": 1
+    },
+    "atlas": {
+      "Lone Tower": 2,
+      "Dark Tower": 2,
+      "Gothic Tower": 2,
+      "Watchtower": 2,
+      "Mountain Peaks": 2,
+      "Accursed Tower": 1,
+      "Treetop Hideout": 1,
+      "Lighthouse": 2,
+      "Troll Bridge": 3,
+      "The Manor at Daperyll Hill": 1,
+      "Thin Ice": 2,
+      "Babbling Brook": 3,
+      "Bog": 2,
+      "Undertow": 2,
+      "Stinging Kelp": 2,
+      "Autumn River": 1
+    },
+    "collection": {
+      "Bone Spear": 1,
+      "Riptide": 1,
+      "Led Astray": 1,
+      "Second Wind": 1,
+      "Gift of the Frog": 1,
+      "Blink": 1,
+      "Lightning Bolt": 1,
+      "Arc Lightning": 1,
+      "Disenchant": 1,
+      "Sleep": 1
+    }
+  },
   // Cold Snap (27 Nov 2026): the user's paper Frost Mage deck, Cold Snap V3 in scripts/fvl/decks.ts (Cold Snap V2
   // within the copies they have after pulling cards on 20 Nov).
   {
@@ -1074,7 +1141,7 @@ export const featuredDecks: DeckList[] = [
 ]
 
 /** Decks built for the player: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Cold Snap'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */

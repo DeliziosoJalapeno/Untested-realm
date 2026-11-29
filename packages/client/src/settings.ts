@@ -17,6 +17,15 @@ export type ReplayVisibility = 'off' | 'perspective' | 'on'
  *  'low' = the hand-drawn "meme" cover. High by default. */
 export type HomepageQuality = 'low' | 'boring' | 'high'
 
+/** What the realm sits on: 'classic' = the app's dark squares; the others are a playmat under the board
+ *  with the empty squares printed on it as zones, like a paper mat. */
+export type Playmat = 'classic' | 'felt' | 'ocean' | 'wood'
+
+/** How quickly the computer plays its turn: 'quick' = about half a second between actions; 'table' = the
+ *  pace of a person across the table (it lifts a card out of its hand before playing it); 'relaxed' =
+ *  slower still. Step-through mode (⏸) is separate and still waits for your click. */
+export type TablePace = 'quick' | 'table' | 'relaxed'
+
 export interface Settings {
   /** show the big center popup when the opponent plays a card (off by default) */
   opponentPlayPopup: boolean
@@ -28,6 +37,12 @@ export interface Settings {
   homepageQuality: HomepageQuality
   /** turn the opponent's cards upside-down on the board, as they face you across a real table */
   flipOpponentCards: boolean
+  /** the playmat under the realm */
+  playmat: Playmat
+  /** the computer's pace (vs-computer games) */
+  tablePace: TablePace
+  /** keep the computer's last turn marked on the board (moves, new cards, damage, deaths) and listed by it */
+  showBotTrail: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -36,6 +51,9 @@ const DEFAULTS: Settings = {
   replayVisibility: 'off',
   homepageQuality: 'high',
   flipOpponentCards: false,
+  playmat: 'felt',
+  tablePace: 'table',
+  showBotTrail: true,
 }
 
 const KEY = 'sorcery-settings'

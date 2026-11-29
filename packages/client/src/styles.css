@@ -2863,3 +2863,115 @@ html:has(.app.mobile.at-game), html:has(.app.mobile.at-game) body { overscroll-b
 .db-row-cost { display: inline-block; min-width: 18px; margin-right: 6px; padding: 0 4px; border-radius: 9px; background: #2a3044; color: #dfe4f5; font-style: normal; font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
 
 .archive-note { position: fixed; left: 8px; top: 56px; z-index: 57; width: min(420px, calc(100vw - 16px)); background: #3a2020f5; color: #ffe1dc; border: 1px solid #ff8a80; border-radius: 10px; padding: 8px 30px 10px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+
+/* ---------- playmats (⚙ Playmat) ----------
+   The mat is a layer behind the board (.boardscaler::before) with the empty squares printed on it as
+   dashed zones and the sites lying on it like cards. Each .mat-* class only sets custom properties, so the
+   same class paints the little swatch in the settings dialog. 'classic' keeps the old dark squares. */
+.mat-felt, .mat-ocean, .mat-wood {
+  --mat-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.mat-felt {
+  --mat-bg: var(--mat-noise), radial-gradient(ellipse at 50% 42%, #2f6c50 0%, #225641 55%, #173b2d 100%);
+  --mat-zone: rgba(255, 255, 255, .035); --mat-line: rgba(214, 255, 232, .22);
+}
+.mat-ocean {
+  --mat-bg: var(--mat-noise), radial-gradient(ellipse at 50% 42%, #2c4f7c 0%, #223e66 55%, #172b49 100%);
+  --mat-zone: rgba(255, 255, 255, .035); --mat-line: rgba(208, 228, 255, .24);
+}
+.mat-wood {
+  --mat-bg:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .06 0 0 0 0 .02 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, .28) 0 2px, rgba(255, 220, 170, .05) 2px 3px, transparent 3px 118px),
+    linear-gradient(180deg, #74492a, #623b21 50%, #53311b);
+  --mat-zone: rgba(25, 12, 2, .2); --mat-line: rgba(255, 228, 192, .28);
+}
+.game:is(.mat-felt, .mat-ocean, .mat-wood) .boardscaler { isolation: isolate; }
+.game:is(.mat-felt, .mat-ocean, .mat-wood) .boardscaler::before {
+  content: ''; position: absolute; inset: -12px -14px; z-index: -1; border-radius: 16px; pointer-events: none;
+  background: var(--mat-bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .55), inset 0 0 70px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.game.mobile:is(.mat-felt, .mat-ocean, .mat-wood) .boardscaler::before { inset: -4px; border-radius: 10px; }
+.game:is(.mat-felt, .mat-ocean, .mat-wood) .square.void { background: var(--mat-zone); border: 1.5px dashed var(--mat-line); }
+.game:is(.mat-felt, .mat-ocean, .mat-wood) .square.sited,
+.game:is(.mat-felt, .mat-ocean, .mat-wood) .square.rubble { border-color: rgba(0, 0, 0, .45); box-shadow: 0 3px 9px rgba(0, 0, 0, .5); }
+.mat-swatch { display: block; width: 46px; height: 26px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, .18); background: var(--mat-bg); background-size: auto, auto, auto; }
+.mat-swatch.mat-classic { background: repeating-linear-gradient(45deg, #101321, #101321 5px, #0c0e18 5px, #0c0e18 10px); }
+
+/* ---------- piles on the table (player bars) ----------
+   Spellbook / atlas: the card back with a stack of cream card edges under it (box-shadow, set inline by
+   the count). Cemetery: the top three cards fanned face up. Same click targets as the old buttons. */
+.pile { display: inline-flex; align-items: center; gap: 5px; }
+.pile-label { font-size: 11px; color: #8d94ae; text-transform: lowercase; }
+.pile-stack { display: inline-block; position: relative; border-radius: 3px; line-height: 0; }
+.pile-spell .pile-stack { width: 20px; height: 28px; }
+.pile-site .pile-stack { width: 28px; height: 20px; }
+.pile-back { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); }
+.pile.empty .pile-stack { border: 1px dashed #5a6180; box-sizing: border-box; }
+.pile-count { font-size: 13px; color: #e6e9f5; min-width: 14px; }
+.pile.empty .pile-count { color: #ff8f8f; }
+button.cempile { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; background: transparent; border: 1px solid #3a4160; border-radius: 6px; }
+button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .08); }
+.cempile-fan { position: relative; display: inline-block; width: 30px; height: 28px; }
+.cempile-card { position: absolute; top: 0; width: 20px; transform-origin: 50% 90%; }
+.cempile-img { width: 20px; border-radius: 2px; display: block; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.cempile-slot { display: flex; align-items: center; justify-content: center; width: 20px; height: 28px; border: 1px dashed #5a6180; border-radius: 3px; font-size: 12px; opacity: .7; }
+.game.mobile .playerbar .pile,
+.game.mobile .playerbar .cempile { display: none; }
+
+/* the computer lifting a card out of its hand before it plays it (⚙ Computer's pace: At the table) */
+.hand-lift { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 4px; border-radius: 6px;
+  background: rgba(255, 122, 122, .12); border: 1px solid rgba(255, 122, 122, .45); animation: handlift-in .35s ease-out; }
+.hand-lift-back { width: 18px; height: 25px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 10px 2px rgba(255, 196, 120, .75);
+  animation: handlift-card .7s ease-in-out infinite alternate; }
+.hand-lift.lift-site .hand-lift-back { width: 25px; height: 18px; }
+.hand-lift-text { font-size: 12px; color: #ffc2c2; font-style: italic; }
+@keyframes handlift-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes handlift-card { from { transform: translateY(-2px) rotate(-4deg); } to { transform: translateY(3px) rotate(3deg) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .hand-lift, .hand-lift-back { animation: none; } }
+
+/* ---------- the computer's last turn (⚙ Mark the computer's last turn; botTrail.ts) ----------
+   Arrows: red for the computer's units, blue for yours it moved; solid + ⚔ for a move to attack.
+   Tags sit in a square's top-left corner. Under the castfx overlay (z 15) so a fresh cast reads first. */
+.bottrail-arrows { position: absolute; left: 0; top: 0; z-index: 14; pointer-events: none; overflow: visible; }
+.bottrail-edge { stroke: rgba(8, 10, 18, .75); stroke-width: 7; stroke-linecap: round; }
+.bottrail-move { stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 9 7; }
+.bottrail-move.theirs { stroke: #ff8a7a; }
+.bottrail-move.mine { stroke: #7cc4ff; }
+.bottrail-move.attack { stroke-dasharray: none; stroke-width: 4.5; }
+.bottrail-origin { fill: rgba(8, 10, 18, .55); stroke-width: 2.5; stroke-dasharray: 3 3; }
+.bottrail-origin.theirs { stroke: #ff8a7a; }
+.bottrail-origin.mine { stroke: #7cc4ff; }
+.bottrail-sword { font-size: 20px; text-anchor: middle; fill: #ffd6cf; paint-order: stroke; stroke: #0b0d16; stroke-width: 3px; }
+.bottrail-tags { z-index: 14; pointer-events: none; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 5px; box-sizing: border-box; }
+.bottrail-tag {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; font-weight: 700; line-height: 1.2; padding: 2px 7px; border-radius: 10px;
+  background: rgba(10, 12, 22, .82); color: #f1f3fb; box-shadow: 0 1px 4px rgba(0, 0, 0, .6); border: 1px solid transparent;
+}
+.bottrail-tag.new { border-color: #ff8a7a; color: #ffd3cc; }
+.bottrail-tag.hit { border-color: #ffb44d; color: #ffd9a3; }
+.bottrail-tag.hit.theirs { border-color: #9aa3c4; color: #d5daf0; }
+.bottrail-tag.gone { border-color: #8e93a8; color: #c9ccd8; font-weight: 600; }
+.bottrail-tag.gone.theirs { color: #a8adbf; }
+.board.flipped .bottrail-tags { align-items: flex-start; }
+
+/* the recap panel by the board (sidebar, above the log) */
+.botrecap { flex: 0 0 auto; display: flex; flex-direction: column; max-height: 210px; border-top: 1px solid #303752; background: #161a29; }
+.botrecap.playing { box-shadow: inset 3px 0 0 #ff7a7a; }
+.botrecap-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 4px; font-size: 13px; color: #ffc9c9; }
+.botrecap-head button { font-size: 11px; padding: 2px 8px; }
+.botrecap-list { overflow-y: auto; padding: 0 8px 6px; font-size: 12.5px; line-height: 1.35; }
+.botrecap-line { padding: 2px 0 2px 10px; position: relative; color: #dde2f2; }
+.botrecap-line::before { content: '•'; position: absolute; left: 0; color: #ff8a7a; }
+.botrecap-empty { color: #8a92b0; font-style: italic; padding: 2px 0; }
+.game.mobile .m-logs .botrecap { max-height: 40%; }
+.game.mobile .sidebar .botrecap { display: none; } /* phones: it sits at the top of the 📜 log panel instead */
+
+/* 🧤 decks built in paper (paperDecks.ts) */
+.db-sleeved { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 3px 8px; border: 1px solid #3a4160; border-radius: 6px; cursor: pointer; }
+.db-sleeved.on { border-color: #e0b85c; background: rgba(224, 184, 92, .12); color: #ffe3a3; }
+.db-row:has(.db-inuse) { flex-wrap: wrap; }
+.db-inuse { order: 9; flex: 0 1 100%; margin: 0 0 3px 14px; font-size: 11px; color: #e7c57a; background: rgba(224, 184, 92, .12); border: 1px solid rgba(224, 184, 92, .35); border-radius: 8px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 14px); box-sizing: border-box; }
+.db-sharednote { margin-top: 6px; font-size: 12.5px; color: #e7c57a; }

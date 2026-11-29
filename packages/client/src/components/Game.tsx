@@ -91,6 +91,7 @@ import { sfx, preloadSfx, type SfxKey } from '../sfx'
 import { getSetting, subscribeSettings } from '../settings'
 import { fmtCoord as squareLabel, relabelCoords } from '../coords'
 import { auraStackLayout } from '../auraStack'
+import { drawableMarks, type BotTrail, type TrailMark } from '../botTrail'
 import {
   presentViews,
   viewLabel,
@@ -366,6 +367,12 @@ export interface BotControl {
   onAuto: () => void     // resume automatic play (fast)
   onStep: () => void     // switch to step-through (slow)
   onNext: () => void     // advance one bot action while stepping
+  /** the computer's last turn, to mark on the board (botTrail.ts) */
+  trail?: BotTrail | null
+  /** the card the computer is lifting out of its hand right now (⚙ Computer's pace) */
+  lift?: 'spell' | 'site' | null
+  /** the computer's seat */
+  botSeat?: PlayerId
 }
 
 function GameInner({
@@ -1170,7 +1177,16 @@ function GameInner({
   //    (hotseatViewpoint / botDisplaySeat). Normally this is just your own seat.
   // ⚙ "Opponent's cards upside-down": their card art is turned 180° (CSS .board.opp-flip), live-updating
   const [flipOppCards, setFlipOppCards] = useState(() => getSetting('flipOpponentCards'))
-  useEffect(() => subscribeSettings(() => setFlipOppCards(getSetting('flipOpponentCards'))), [])
+  // ⚙ Playmat (the mat under the realm, styles.css .mat-*) and ⚙ "Mark the computer's last turn"
+  const [playmat, setPlaymat] = useState(() => getSetting('playmat'))
+  const [showTrail, setShowTrail] = useState(() => getSetting('showBotTrail'))
+  // the computer's last turn (botTrail.ts): the player can hide one turn's marks from its recap panel
+  const [trailHiddenFor, setTrailHiddenFor] = useState<number | null>(null)
+  useEffect(() => subscribeSettings(() => {
+    setFlipOppCards(getSetting('flipOpponentCards'))
+    setPlaymat(getSetting('playmat'))
+    setShowTrail(getSetting('showBotTrail'))
+  }), [])
   const me: PlayerId =
     session.kind === 'online' ? (view.you ?? session.seat ?? 0)
     : (hotseatViewpoint ?? session.seat ?? 0)
@@ -1180,6 +1196,10 @@ function GameInner({
   // seat, so the actor for the shown decision is derived via actingSeatFor.
   const realSeat: PlayerId =
     session.kind === 'hotseat' ? actingSeatFor(view as any, me) : (session.seat ?? me)
+  // vs-computer: the card it is lifting out of its hand, and its last turn kept on the board (⚙ Settings)
+  const oppLift = botControl?.botSeat === ((1 - me) as PlayerId) ? botControl?.lift ?? null : null
+  const trail = showTrail && botControl?.trail && (botControl.trail.marks.length || botControl.trail.lines.length) ? botControl.trail : null
+  const trailShown = !!trail && trailHiddenFor !== trail.turn
 
   // when the OPPONENT plays a card, pull it into the detail panel and drop any
   // stale hover so it truly takes over. `n` is a monotonic engine counter, so we
@@ -3303,7 +3323,7 @@ function GameInner({
   }
 
   return (
-    <div ref={gameRef} className={`game ${mobile ? 'mobile' : 'scaled'} ${mobile && handOpen ? 'hand-open' : ''} ${mobile && logsOpen ? 'logs-open' : ''}`} onMouseLeave={() => showHover(null)} onPointerDown={tapPreview}
+    <div ref={gameRef} className={`game mat-${playmat} ${mobile ? 'mobile' : 'scaled'} ${mobile && handOpen ? 'hand-open' : ''} ${mobile && logsOpen ? 'logs-open' : ''}`} onMouseLeave={() => showHover(null)} onPointerDown={tapPreview}
       style={mobile
         ? { transform: `scale(${uiScale})`, transformOrigin: 'center center' }
         : {
@@ -3340,7 +3360,7 @@ function GameInner({
             <PlayerBar view={view} pid={(1 - me) as PlayerId} isMe={false} active={view.activePlayer === (1 - me)}
               onZone={(zone) => setZoneView({ pid: (1 - me) as PlayerId, zone })} onInfo={() => setBarInfo((1 - me) as PlayerId)}
               clockMs={clockShown ? clockShown[(1 - me) as PlayerId] : null} clockRunning={clockRunSeat === (1 - me)}
-              onAddTime={clockShown ? () => setAddTimeOpen(true) : undefined} onHover={showHover} />
+              onAddTime={clockShown ? () => setAddTimeOpen(true) : undefined} onHover={showHover} lift={oppLift} />
             <PlayerBar view={view} pid={me} isMe active={view.activePlayer === me}
               onZone={(zone) => setZoneView({ pid: me, zone })} onInfo={() => setBarInfo(me)}
               clockMs={clockShown ? clockShown[me] : null} clockRunning={clockRunSeat === me} onHover={showHover} onCastTop={castCultTop} />
@@ -3521,6 +3541,10 @@ function GameInner({
       {mobile && logsOpen && (
         <div className="m-logs">
           <div className="m-logs-head"><b>Log</b><button onClick={() => setLogsOpen(false)}>✕</button></div>
+          {trail && (
+            <BotRecap trail={trail} playing={view.activePlayer === botControl?.botSeat} hidden={!trailShown}
+              onToggle={() => setTrailHiddenFor(trailShown ? trail.turn : null)} onPick={setHover} />
+          )}
           <GameLog log={view.log} tail={60} onPick={setHover} />
         </div>
       )}
@@ -3840,7 +3864,7 @@ function GameInner({
         <PlayerBar view={view} pid={(1 - me) as PlayerId} isMe={false} active={view.activePlayer === (1 - me)} onZone={(zone) => setZoneView({ pid: (1 - me) as PlayerId, zone })}
           onInfo={() => setBarInfo((1 - me) as PlayerId)}
           clockMs={clockShown ? clockShown[(1 - me) as PlayerId] : null} clockRunning={clockRunSeat === (1 - me)}
-          onAddTime={clockShown ? () => setAddTimeOpen(true) : undefined} onHover={showHover} />
+          onAddTime={clockShown ? () => setAddTimeOpen(true) : undefined} onHover={showHover} lift={oppLift} />
         )}
 
         {/* board (scaled to fit narrow screens; overlay coords stay in board space) */}
@@ -4495,6 +4519,9 @@ function GameInner({
             ))
           })()}
 
+          {/* the computer's last turn: arrows for moves, tags for new cards / damage / deaths (botTrail.ts) */}
+          {trailShown && <BotTrailMarks trail={trail!} flip={flip} />}
+
           {/* spell-cast reveal (BOTH players): golden caster + spell name, plus EITHER a numbered
               damage grid OR red-glowing affected sites. Full brightness 2s, fades over the next 3s. */}
           {areaFx && (() => {
@@ -4696,6 +4723,10 @@ function GameInner({
                 ? <CastPanel info={castInfo} onClose={() => setCastInfo(null)} />
                 : oppPlay && <CardHover name={oppPlay} />}
         </div>
+        {trail && (
+          <BotRecap trail={trail} playing={view.activePlayer === botControl?.botSeat} hidden={!trailShown}
+            onToggle={() => setTrailHiddenFor(trailShown ? trail.turn : null)} onPick={setHover} />
+        )}
         <GameLog log={view.log} tail={40} onPick={setHover} />
       </aside>
 
@@ -5749,6 +5780,99 @@ function CastArrows({ from, to, rgb, flip }: { from: { x: number; y: number } | 
 }
 
 /**
+ * The computer's last turn on the board (⚙ "Mark the computer's last turn"; botTrail.ts): a dashed arrow
+ * for every unit that changed square (red for the computer's own units, blue for yours that it pushed or
+ * pulled; solid with a ⚔ when it moved to attack), and small tags on the squares for what arrived, what
+ * was hurt and what died. Drawn in board space like CastArrows; nothing here takes clicks.
+ */
+function BotTrailMarks({ trail, flip }: { trail: BotTrail; flip: boolean }) {
+  const marks = useMemo(() => drawableMarks(trail), [trail])
+  const centre = (s: { x: number; y: number }) => {
+    const col = flip ? GRID_W - 1 - s.x : s.x
+    const row = flip ? s.y : GRID_H - 1 - s.y
+    return { cx: col * (SQ_W + GAP) + SQ_W / 2, cy: row * (SQ_H + GAP) + SQ_H / 2 }
+  }
+  const W = GRID_W * (SQ_W + GAP) - GAP
+  const H = GRID_H * (SQ_H + GAP) - GAP
+  const moves = marks.filter((m): m is Extract<TrailMark, { k: 'move' }> => m.k === 'move')
+  // tags, grouped by square so several stack neatly in one corner
+  const tags = new Map<string, { at: { x: number; y: number }; items: { key: string; cls: string; text: string; title: string }[] }>()
+  const tag = (at: { x: number; y: number }, item: { key: string; cls: string; text: string; title: string }) => {
+    const k = `${at.x},${at.y}`
+    if (!tags.has(k)) tags.set(k, { at, items: [] })
+    tags.get(k)!.items.push(item)
+  }
+  for (const m of marks) {
+    if (m.k === 'new') tag(m.at, { key: `n${m.id}`, cls: 'new', text: m.what === 'site' ? 'new site' : `new · ${m.name}`, title: `The computer played ${m.name} here` })
+    else if (m.k === 'hit') tag(m.at, { key: `h${m.id}`, cls: m.theirs ? 'hit theirs' : 'hit', text: `−${m.amount} ${m.name}`, title: m.avatar ? `${m.name} lost ${m.amount} life` : `${m.name} took ${m.amount} damage` })
+    else if (m.k === 'gone') tag(m.at, { key: `g${m.id}`, cls: m.theirs ? 'gone theirs' : 'gone', text: `✝ ${m.name}`, title: `${m.name} left the realm here` })
+  }
+  return (
+    <>
+      {moves.length > 0 && (
+        <svg className="bottrail-arrows" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+          <defs>
+            <marker id="bottrail-head-theirs" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ff8a7a" stroke="#0b0d16" strokeWidth="1.2" strokeLinejoin="round" />
+            </marker>
+            <marker id="bottrail-head-mine" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7cc4ff" stroke="#0b0d16" strokeWidth="1.2" strokeLinejoin="round" />
+            </marker>
+          </defs>
+          {moves.map((m) => {
+            const a = centre(m.from), b = centre(m.to)
+            const dx = b.cx - a.cx, dy = b.cy - a.cy
+            const len = Math.hypot(dx, dy) || 1
+            const ux = dx / len, uy = dy / len
+            const x1 = a.cx + ux * 30, y1 = a.cy + uy * 30
+            const x2 = b.cx - ux * 44, y2 = b.cy - uy * 44
+            const who = m.theirs ? 'theirs' : 'mine'
+            return (
+              <g key={`mv${m.id}`}>
+                <circle cx={a.cx} cy={a.cy} r={7} className={`bottrail-origin ${who}`} />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} className="bottrail-edge" />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} className={`bottrail-move ${who}${m.attack ? ' attack' : ''}`} markerEnd={`url(#bottrail-head-${who})`} />
+                {m.attack && <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 + 7} className="bottrail-sword">⚔</text>}
+              </g>
+            )
+          })}
+        </svg>
+      )}
+      {[...tags.values()].map((g) => (
+        <div key={`tg${g.at.x},${g.at.y}`} className="bottrail-tags" style={overlayRect([g.at], flip)} aria-hidden="true">
+          {g.items.slice(0, 4).map((i) => <span key={i.key} className={`bottrail-tag ${i.cls}`} title={i.title}>{i.text}</span>)}
+        </div>
+      ))}
+    </>
+  )
+}
+
+/**
+ * The computer's turn, listed by the board (sidebar, above the log; the 📜 panel on phones): what its
+ * actions wrote to the log, and only that, newest at the bottom. Card names hover like the log's.
+ */
+function BotRecap({ trail, playing, hidden, onToggle, onPick }: { trail: BotTrail; playing: boolean; hidden: boolean; onToggle: () => void; onPick: (name: string) => void }) {
+  const listRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight }, [trail.rev])
+  return (
+    <div className={`botrecap${playing ? ' playing' : ''}`} data-botrecap>
+      <div className="botrecap-head">
+        <b>🤖 {playing ? `Computer's turn ${trail.turn}` : `Computer's last turn (${trail.turn})`}</b>
+        <button type="button" onClick={onToggle} title={hidden ? 'Show the marks on the board again' : 'Take this turn’s marks off the board'}>
+          {hidden ? 'Show marks' : 'Hide marks'}
+        </button>
+      </div>
+      <div className="botrecap-list" ref={listRef}>
+        {trail.lines.length === 0 && <div className="botrecap-empty">{playing ? 'Thinking…' : 'Nothing to report.'}</div>}
+        {trail.lines.map((l, i) => (
+          <div key={i} className="botrecap-line"><LogLine msg={l.msg} onPick={onPick} /></div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
  * The cast panel: after a spell is cast or an ability used — by either player — the card preview shows
  * that card (art and rules text) with who played it and the log lines it produced. It stays until the
  * next cast, a hover (which shows the hovered card instead, then returns), or ✕.
@@ -6049,8 +6173,52 @@ function ThreshTri({ el }: { el: 'air' | 'earth' | 'fire' | 'water' }) {
   )
 }
 
-function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunning, onAddTime, onHover, onCastTop }: {
+/**
+ * A deck on the table: its card back with a stack of card edges under it that thins as the deck runs
+ * down (one edge per ~8 cards, up to 6), and the count beside it. An empty deck is a dashed outline.
+ */
+function Pile({ kind, count, label }: { kind: 'spell' | 'site'; count: number; label: string }) {
+  const edges = count <= 0 ? 0 : Math.min(6, Math.ceil(count / 8))
+  const shadow = Array.from({ length: edges }, (_, i) => `0 ${i + 1}px 0 ${i % 2 ? '#8f8873' : '#d6cfba'}`).join(', ')
+  return (
+    <span className={`pile pile-${kind}${count <= 0 ? ' empty' : ''}`} data-pile={kind} title={`${label}: ${count} card${count === 1 ? '' : 's'}`}>
+      <span className="pile-label">{label.toLowerCase()}</span>
+      <span className="pile-stack" style={{ boxShadow: shadow || undefined, marginBottom: edges }}>
+        {count > 0 && <CardBack kind={kind} className="pile-back" />}
+      </span>
+      <b className="pile-count">{count}</b>
+    </span>
+  )
+}
+
+/**
+ * The cemetery as a pile on the table: its top three cards fanned face up (the newest on top), with the
+ * count. A click opens the cemetery viewer, like the old ⚰ button.
+ */
+function CemeteryPile({ view, ids, onOpen, onHover }: { view: PlayerView; ids: string[]; onOpen: () => void; onHover: (name: string) => void }) {
+  const top = ids.slice(-3)
+  const tilt = [-9, 4, -2]
+  return (
+    <button className={`cempile${ids.length ? '' : ' empty'}`} data-cempile title={`Cemetery: ${ids.length} card${ids.length === 1 ? '' : 's'} — click to look through it`}
+      onClick={(e) => { e.stopPropagation(); onOpen() }}
+      onMouseEnter={() => { const last = ids[ids.length - 1]; if (last && view.cards[last]) onHover(view.cards[last].name) }}>
+      <span className="cempile-fan">
+        {top.length === 0 && <span className="cempile-slot">⚰</span>}
+        {top.map((id, i) => (
+          <span key={id} className="cempile-card" style={{ transform: `rotate(${tilt[i + 3 - top.length]}deg)`, left: i * 5, zIndex: i }}>
+            <CardImg name={view.cards[id]?.name ?? '?'} art={view.cards[id]?.art} className="cempile-img" />
+          </span>
+        ))}
+      </span>
+      <b className="pile-count">{ids.length}</b>
+    </button>
+  )
+}
+
+function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunning, onAddTime, onHover, onCastTop, lift }: {
   view: PlayerView; pid: PlayerId; isMe: boolean; active: boolean; onZone: (zone: 'cemetery' | 'banished' | 'collection') => void
+  /** the computer is about to play a card: the back of it rises out of its hand (⚙ Computer's pace) */
+  lift?: 'spell' | 'site' | null
   onInfo?: () => void
   clockMs?: number | null; clockRunning?: boolean; onAddTime?: () => void; onHover: (name: string) => void
   /** provided only when THIS player's revealed spellbook top is an Evil minion they can take up (Doomsday Cult) */
@@ -6099,7 +6267,13 @@ function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunn
           hand: {p.handCounts.spells}<CardBack kind="spell" className="backicon" /> {p.handCounts.sites}<CardBack kind="site" className="backicon" />
         </span>
       )}
-      <span className="deckcount" title="Spellbook (spell deck)">spellbook: {p.spellbookCount}<CardBack kind="spell" className="backicon" /></span>
+      {lift && (
+        <span className={`hand-lift lift-${lift}`} data-hand-lift={lift} aria-live="polite">
+          <CardBack kind={lift} className="hand-lift-back" />
+          <span className="hand-lift-text">playing a {lift === 'site' ? 'site' : 'card'}…</span>
+        </span>
+      )}
+      <Pile kind="spell" count={p.spellbookCount} label="Spellbook" />
       {/* Doomsday Cult: the top of this player's spellbook is revealed to everyone. Clickable for YOU
           when it's an Evil minion you can take up to the Cult (fires the avatar's Cult ability). */}
       {(() => {
@@ -6117,8 +6291,8 @@ function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunn
           </span>
         )
       })()}
-      <span className="deckcount" title="Atlas (site deck)">atlas: {p.atlasCount}<CardBack kind="site" className="backicon" /></span>
-      <button onClick={(e) => { e.stopPropagation(); onZone('cemetery') }}>⚰ {p.cemetery.length}</button>
+      <Pile kind="site" count={p.atlasCount} label="Atlas" />
+      <CemeteryPile view={view} ids={p.cemetery} onOpen={() => onZone('cemetery')} onHover={onHover} />
       <button onClick={(e) => { e.stopPropagation(); onZone('banished') }}>🚫 {p.banished.length}</button>
       {isMe && <button onClick={(e) => { e.stopPropagation(); onZone('collection') }}>🎴 collection</button>}
       {revealed.length > 0 && (

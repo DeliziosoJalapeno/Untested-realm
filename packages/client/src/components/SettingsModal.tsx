@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sfx, sfxMuted, setSfxMuted } from '../sfx'
-import { getSetting, setSetting, markHomepageQualityChosen, type CoordSystem, type ReplayVisibility, type HomepageQuality } from '../settings'
+import { getSetting, setSetting, markHomepageQualityChosen, type CoordSystem, type ReplayVisibility, type HomepageQuality, type Playmat, type TablePace } from '../settings'
 import { fmtCoord } from '../coords'
 import { markUnlocked } from '../achievements'
 
@@ -8,6 +8,20 @@ const HOMEPAGE_OPTIONS: { value: HomepageQuality; label: string }[] = [
   { value: 'high', label: 'High' },
   { value: 'boring', label: 'Boring' },
   { value: 'low', label: 'Low' },
+]
+
+// the playmat under the realm; `swatch` is the little preview chip (the mat itself is styles.css .mat-*)
+const PLAYMAT_OPTIONS: { value: Playmat; label: string }[] = [
+  { value: 'felt', label: 'Green felt' },
+  { value: 'ocean', label: 'Blue felt' },
+  { value: 'wood', label: 'Wood' },
+  { value: 'classic', label: 'Classic' },
+]
+// the computer's pace in vs-computer games
+const PACE_OPTIONS: { value: TablePace; label: string; hint: string }[] = [
+  { value: 'quick', label: 'Quick', hint: '0.5 s' },
+  { value: 'table', label: 'At the table', hint: '1 s + lift' },
+  { value: 'relaxed', label: 'Relaxed', hint: '1.5 s + lift' },
 ]
 
 // (0,0), (2,1) and (4,3) rendered in each system — a live preview of what board squares will read as
@@ -32,6 +46,9 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const [coords, setCoords] = useState<CoordSystem>(getSetting('coordSystem'))
   const [replayVis, setReplayVis] = useState<ReplayVisibility>(getSetting('replayVisibility'))
   const [quality, setQuality] = useState<HomepageQuality>(getSetting('homepageQuality'))
+  const [mat, setMat] = useState<Playmat>(getSetting('playmat'))
+  const [pace, setPace] = useState<TablePace>(getSetting('tablePace'))
+  const [trail, setTrail] = useState(getSetting('showBotTrail'))
 
   function chooseQuality(q: HomepageQuality) {
     setQuality(q)
@@ -74,6 +91,47 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
           />
           <span>🙃 Opponent's cards upside-down</span>
         </label>
+        <label className="settings-row" title="After the computer's turn, its moves (arrows), new cards, damage and deaths stay marked on the board, and its actions are listed above the log, until its next turn.">
+          <input
+            type="checkbox"
+            data-setting-bottrail
+            checked={trail}
+            onChange={(e) => { setTrail(e.target.checked); setSetting('showBotTrail', e.target.checked) }}
+          />
+          <span>🧭 Mark the computer's last turn on the board</span>
+        </label>
+        <div className="settings-row settings-coords" title="What the realm sits on. The empty squares are printed on the mat as zones.">
+          <span>🟩 Playmat</span>
+          <div className="coord-choices">
+            {PLAYMAT_OPTIONS.map((o) => (
+              <button
+                key={o.value}
+                data-playmat={o.value}
+                className={`coord-choice ${mat === o.value ? 'selected' : ''}`}
+                onClick={() => { setMat(o.value); setSetting('playmat', o.value) }}
+              >
+                <span className={`mat-swatch mat-${o.value}`} aria-hidden="true" />
+                <span className="coord-name">{o.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="settings-row settings-coords" title="How quickly the computer plays its turn. At the table: a person's pace — it lifts a card out of its hand before playing it. Step-through (⏸) still waits for your click.">
+          <span>⏱ Computer's pace</span>
+          <div className="coord-choices">
+            {PACE_OPTIONS.map((o) => (
+              <button
+                key={o.value}
+                data-pace={o.value}
+                className={`coord-choice ${pace === o.value ? 'selected' : ''}`}
+                onClick={() => { setPace(o.value); setSetting('tablePace', o.value) }}
+              >
+                <span className="coord-name">{o.label}</span>
+                <span className="coord-sample">{o.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="settings-row settings-coords" title="How much a replay reveals. Spectator: both players' hands & collections hidden. Player: watch from one side — their cards shown, the opponent's hidden (use the replay's 👁 flip to switch). Reveal all: see everything.">
           <span>👁 Replay visibility</span>
           <div className="coord-choices">

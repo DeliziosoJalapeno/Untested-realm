@@ -55,6 +55,8 @@ import { AchievementToasts } from './components/Achievements'
 import * as auth from './auth'
 import { CHAT_BUBBLE_MS } from './chatPhrases'
 import { sfx } from './sfx'
+import { getSetting } from './settings'
+import { extendTrail, type BotTrail } from './botTrail'
 
 export interface Session {
   kind: 'online' | 'hotseat' | 'bot'
@@ -386,6 +388,14 @@ export default function App() {
   // instead of re-taking a score-neutral action forever. Cleared when the bot's turn ends.
   const botBannedRef = useRef<Set<string>>(new Set())
   const [botThinking, setBotThinking] = useState(false)
+  // the computer's last turn, kept on the board (botTrail.ts); a ref too, because the diff must be taken
+  // the moment each action lands — the live state keeps changing under a pending setState
+  const botTrailRef = useRef<BotTrail | null>(null)
+  const [botTrail, setBotTrail] = useState<BotTrail | null>(null)
+  // ⚙ Computer's pace: the card the computer is about to play, lifted out of its hand for a moment
+  const [botLift, setBotLift] = useState<'spell' | 'site' | null>(null)
+  const botStagingRef = useRef(false) // a lifted card is on its way: don't start another action meanwhile
+  const botStageGenRef = useRef(0) // stamps each lift; an undo / new game / leave drops a pending one
   // the Claude opponent: its one-line plan for the turn, and whether its last move was really Claude's
   const [claudeNote, setClaudeNote] = useState<{ text: string; fallback: boolean } | null>(null)
   // after a game against the computer: the engine report and Claude's written review (see afterGame)
@@ -474,7 +484,7 @@ export default function App() {
         if (id !== botReqIdRef.current) return // superseded by an undo / new game / leave — drop it
         const local = localRef.current
         if (!local || !botNeedsToAct(local, 1)) return
-        applyBotAction(local, error || !action ? { t: 'endTurn' } : action)
+        playBotAction(local, error || !action ? { t: 'endTurn' } : action)
       }
     }
   }
@@ -493,7 +503,7 @@ export default function App() {
     else if (r.note) setClaudeNote({ text: r.note, fallback: false })
     const local = localRef.current
     if (!local || !botNeedsToAct(local, 1)) return
-    applyBotAction(local, r.action)
+    playBotAction(local, r.action)
   }
 
   /** A file with this game's Claude decisions (what it was shown, what it chose, what the engine would have
@@ -524,6 +534,9 @@ export default function App() {
     dropClaudePlan() // an undo makes Claude's queued plan stale
     botReqIdRef.current++
     botBusyRef.current = false
+    botStageGenRef.current++ // a card the computer was lifting is put back
+    botStagingRef.current = false
+    setBotLift(null)
     if (botThinkTimerRef.current !== null) { clearTimeout(botThinkTimerRef.current); botThinkTimerRef.current = null }
     setBotThinking(false)
   }
@@ -531,12 +544,38 @@ export default function App() {
   /** tear down the worker (fresh module state — and thus a fresh plan cache — for the next bot game). */
   function disposeBotWorker() {
     invalidateBotThink()
+    botTrailRef.current = null // a new game / leaving: last game's marks go too (an undo keeps them)
+    setBotTrail(null)
     botWorkerRef.current?.terminate()
     botWorkerRef.current = null
   }
 
   /** apply one resolved bot action (seat 1) with the same legal-fallback ladder used everywhere. */
   const botScore = (s: GameState): number => { try { return evaluate(s, 1, DEFAULT_WEIGHTS) } catch { return 0 } }
+  /** ⚙ Computer's pace "At the table" / "Relaxed": before the computer plays a card from its hand, the back
+   *  of that card rises out of its hand for a moment (PlayerBar's hand-lift), like a person across the
+   *  table, and THEN it lands. Everything else — and every action on "Quick" or in step-through mode —
+   *  is applied at once. */
+  function playBotAction(local: GameState, action: Action) {
+    const pace = getSetting('tablePace')
+    const fromHand = (id: string) => local.players[1].hand.includes(id)
+    const lift: 'spell' | 'site' | null =
+      action.t === 'castSpell' && fromHand(action.cardId) ? 'spell'
+      : action.t === 'avatarSite' && action.mode === 'play' && fromHand(action.cardId) ? 'site'
+      : null
+    if (!lift || pace === 'quick' || session?.stepBot) { applyBotAction(local, action); return }
+    const gen = ++botStageGenRef.current
+    botStagingRef.current = true
+    setBotLift(lift)
+    window.setTimeout(() => {
+      if (gen !== botStageGenRef.current) return // put back: undo / new game / leave
+      botStagingRef.current = false
+      setBotLift(null)
+      if (localRef.current !== local || !botNeedsToAct(local, 1)) return
+      applyBotAction(local, action)
+    }, pace === 'relaxed' ? 1300 : 800)
+  }
+
   function applyBotAction(local: GameState, action: Action) {
     // ANTI-LOOP WARD (main-phase actions only — prompts have their own guard): measure the bot's score
     // before and after; if a main action leaves the score UNCHANGED, exclude it from the bot's search
@@ -557,6 +596,11 @@ export default function App() {
       if (!res2.ok) { applyAction(local, 1, { t: 'concede' }); applied = { t: 'concede' } }
     }
     recordingRef.current?.actions.push({ seat: 1, action: applied }) // for replay
+    // what this action changed, kept on the board as the computer's last turn (⚙ Mark the computer's last turn)
+    try {
+      botTrailRef.current = extendTrail(botTrailRef.current, JSON.parse(snapshot), local, applied, 1)
+      setBotTrail(botTrailRef.current)
+    } catch { /* cosmetic */ }
     archiveIfOver(local)
     // if this main action didn't move the bot's score, BAN it from the bot's search for the rest of
     // the turn (so it isn't re-picked in a loop). endTurn clears the ban set for the next turn.
@@ -1026,6 +1070,7 @@ export default function App() {
   function runBotStep() {
     const local = localRef.current
     if (!local || !botNeedsToAct(local, 1)) return
+    if (botStagingRef.current) return // a lifted card is about to be played
     // a lesson: the coach makes its scripted move (or, in the free game, the fast bot's)
     const coach = session?.tutorial ? coachRef.current : null
     if (coach) {
@@ -1046,7 +1091,7 @@ export default function App() {
     if (session?.botDifficulty === 'claude' && !claudeDefers(local)) {
       if (botBusyRef.current) return
       const quick = claudeQuick(local, 1)
-      if (quick) { applyBotAction(local, quick); return }
+      if (quick) { playBotAction(local, quick); return }
       // economy: Claude has planned this turn already — the search bot finishes it (below)
       if (!claudeSpent(local, 1)) {
         botBusyRef.current = true
@@ -1075,7 +1120,7 @@ export default function App() {
     } catch {
       action = { t: 'endTurn' }
     }
-    applyBotAction(local, action)
+    playBotAction(local, action)
   }
 
   // the bot (seat 1) acts whenever the game waits on it, with a small delay —
@@ -1087,7 +1132,10 @@ export default function App() {
     // in a lesson the coach holds still while you read a note
     if (session.tutorial && coachRef.current && !coachToAct(coachRef.current.lesson, coachRef.current.i, session.local)) return
     let cancelled = false
-    const id = setTimeout(() => { if (!cancelled) runBotStep() }, 1000)
+    // ⚙ Computer's pace: the gap between its actions
+    const pace = getSetting('tablePace')
+    const gap = pace === 'quick' ? 450 : pace === 'relaxed' ? 1500 : 900
+    const id = setTimeout(() => { if (!cancelled) runBotStep() }, gap)
     return () => {
       cancelled = true
       clearTimeout(id)
@@ -1730,6 +1778,9 @@ export default function App() {
               onAuto: () => setSession((cur) => (cur ? { ...cur, stepBot: false } : cur)),
               onStep: () => setSession((cur) => (cur ? { ...cur, stepBot: true } : cur)),
               onNext: runBotStep,
+              trail: botTrail,
+              lift: botLift,
+              botSeat: 1,
             } : undefined}
             onLeave={leaveGame}
             // keep the online session alive and just switch pages, so a player waiting for an
