@@ -333,6 +333,8 @@ DECKS['Bone Tide'] = (featuredDecks as DeckList[]).find((d) => d.name === 'Bone 
 DECKS['Bone Tide (paper)'] = (featuredDecks as DeckList[]).find((d) => d.name === 'Bone Tide (paper)')!
 // Back Line: Interrogator Air/Water, mostly Cold Snap's cards (29 Nov 2026, theorycraft)
 DECKS['Back Line'] = (featuredDecks as DeckList[]).find((d) => d.name === 'Back Line')!
+// Ryan K's Interrogator Air/Water, as published (29 Nov 2026, for testing)
+DECKS['Interrogator Reacharound'] = (featuredDecks as DeckList[]).find((d) => d.name === 'Interrogator Reacharound')!
 // Heretic's Brand (25 Nov): Persecutor mono Fire (54.9% over 514 games in real play) from cards not already in
 // Lava Boy (paper) or Cold Snap V3. The Persecutor brands an enemy as Evil each turn; Begone!, Holy Water and
 // Accusation then treat it as Evil. Theorycraft, untested.

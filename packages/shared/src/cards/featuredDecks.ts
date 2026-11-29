@@ -1208,12 +1208,77 @@ export const featuredDecks: DeckList[] = [
       "Highland Clansmen": 1
     }
   },
+  // Interrogator Reacharound (29 Nov 2026): Ryan K's Interrogator Air/Water list from sorcerytcg.com
+  // (https://sorcerytcg.com/decks/cmwnwhqge00kv08i8os3aum92, updated 28 Nov), as published, for testing.
+  // The same edge-crossing idea as Back Line, played aggressively (Ruler of Thul, Bearserker, lifelink fliers).
+  {
+    "name": "Interrogator Reacharound",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Torshammar Trinket": 3,
+      "Highland Falconer": 2,
+      "Jussi Puffins": 3,
+      "Sissi Marksmen": 3,
+      "Slide": 2,
+      "The Rack": 1,
+      "The White Death": 1,
+      "Toolbox": 3,
+      "Vampire Bats": 2,
+      "Vril Revenant": 2,
+      "Acid Rain": 1,
+      "Gibbous Nightgaunts": 3,
+      "Grapple Shot": 3,
+      "Jack the Ripper": 1,
+      "Lone Wolf": 2,
+      "Phase Assassin": 3,
+      "Polar Bears": 4,
+      "Scatter": 2,
+      "Sturmgeist": 2,
+      "Frost Breath": 2,
+      "Ruler of Thul": 1,
+      "Skirmishers of Mu": 3,
+      "Atlantean Fate": 1,
+      "Bearserker": 3,
+      "Daperyll Vampire": 1,
+      "Renatus Trueblood": 2,
+      "Whirling Blades": 3,
+      "Man-made Ice Age": 1
+    },
+    "atlas": {
+      "Avalanche": 2,
+      "Babbling Brook": 3,
+      "Bottomless Pit": 2,
+      "Dark Tower": 1,
+      "Gothic Tower": 1,
+      "Lighthouse": 2,
+      "Lone Tower": 1,
+      "Pond": 4,
+      "River Rapids": 2,
+      "Spore Spouts": 2,
+      "Springstem Meadow": 4,
+      "Troll Bridge": 3,
+      "Updraft Ridge": 1,
+      "Wuthering Heights": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Blink": 1,
+      "Disenchant": 1,
+      "Displace": 1,
+      "Fade": 1,
+      "Lightning Bolt": 1,
+      "Magic Missiles": 1,
+      "Grapple Shot": 1,
+      "Murder of Crows": 1,
+      "Arc Lightning": 1
+    }
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
-/** Decks built for the player: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line'])
+/** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
