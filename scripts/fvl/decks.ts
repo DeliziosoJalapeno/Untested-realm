@@ -331,6 +331,8 @@ DECKS['Bone Tide'] = (featuredDecks as DeckList[]).find((d) => d.name === 'Bone 
 // Bone Tide (paper): the user's sleeved copy. The Realmforge version (above) tests 3 Bone Jumble and 1 Symmetric
 // Suffering in place of 3 Winter Nymph and the Diluvian Kraken (26 Nov).
 DECKS['Bone Tide (paper)'] = (featuredDecks as DeckList[]).find((d) => d.name === 'Bone Tide (paper)')!
+// Back Line: Interrogator Air/Water, mostly Cold Snap's cards (29 Nov 2026, theorycraft)
+DECKS['Back Line'] = (featuredDecks as DeckList[]).find((d) => d.name === 'Back Line')!
 // Heretic's Brand (25 Nov): Persecutor mono Fire (54.9% over 514 games in real play) from cards not already in
 // Lava Boy (paper) or Cold Snap V3. The Persecutor brands an enemy as Evil each turn; Begone!, Holy Water and
 // Accusation then treat it as Evil. Theorycraft, untested.
