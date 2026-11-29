@@ -1273,12 +1273,80 @@ export const featuredDecks: DeckList[] = [
       "Arc Lightning": 1
     }
   },
+  // Interrogator Air/Fire (Hex USQ) (29 Nov 2026): Ragnorak's list, 4-1 and 5th of 27 at the Hex USQ Cornerstone
+  // (21 Nov 2026), from TCG Contender, as played, for testing. The Sissi Marksmen and Interrogator idea run as
+  // aggro: Lone Wolf, Snapjaw Raptor, Barging Barghest and War Horse, with Grapple Shot and fliers to reach the avatar.
+  {
+    "name": "Interrogator Air/Fire (Hex USQ)",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Angry Mob": 1,
+      "Arctic Fox": 2,
+      "Bane of Aventis": 1,
+      "Barging Barghest": 3,
+      "Blink": 1,
+      "Browse": 1,
+      "Chaos Twister": 2,
+      "Grapple Shot": 4,
+      "Gyre Hippogriffs": 3,
+      "Infiltrate": 2,
+      "Jihad": 1,
+      "Lightning Bolt": 1,
+      "Lone Wolf": 3,
+      "Phase Assassin": 3,
+      "Quarrelsome Kobolds": 3,
+      "Redcap Powries": 3,
+      "Saracen Raiders": 3,
+      "Sissi Marksmen": 3,
+      "Snapjaw Raptor": 3,
+      "Sphere of Animosity": 1,
+      "Sturmgeist": 2,
+      "The Great Famine": 1,
+      "Thundering Giant": 2,
+      "Toolbox": 2,
+      "Torshammar Trinket": 2,
+      "War Horse": 3,
+      "When the Peaks Fell": 1,
+      "Whirling Blades": 3
+    },
+    "atlas": {
+      "Accursed Desert": 1,
+      "Dark Tower": 1,
+      "Fields of Camlann": 1,
+      "Fields of Phyxis": 3,
+      "Funeral Pyre": 2,
+      "Gothic Tower": 1,
+      "Lone Tower": 1,
+      "Mirror Realm": 1,
+      "Mock Court": 2,
+      "Observatory": 1,
+      "Purgatory": 1,
+      "River of Blood": 3,
+      "Ruins": 3,
+      "Spore Spouts": 4,
+      "Supervolcano": 1,
+      "Vindictive Nation": 2,
+      "Wuthering Heights": 2
+    },
+    "collection": {
+      "Angry Mob": 1,
+      "Arc Lightning": 1,
+      "Disenchant": 1,
+      "Flayer": 1,
+      "Heat Ray": 1,
+      "Joust!": 1,
+      "Lightning Bolt": 1,
+      "Magic Missiles": 1,
+      "Minor Explosion": 1,
+      "Zap!": 1
+    }
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
