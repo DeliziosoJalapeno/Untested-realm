@@ -1,0 +1,63 @@
+# Play Sorcery Online statistics, once a day (scripts/pso_sync.ts).
+# It asks PSO's /releases first and downloads the analytics only when `releasedThrough` has changed
+# (PSO publishes about twice a month), sending If-None-Match with the ETags saved in the snapshot, and it
+# backs off on 429 / stops on 5xx. A new snapshot (packages/shared/src/cards/psoStats.json) is type-checked,
+# then committed to main, which redeploys Realmforge on Render.
+# Needs the repository secret PSO_API_KEY (Settings → Secrets and variables → Actions). Data: Play Sorcery
+# Online (https://playsorceryonline.com/), via https://realmdraft.net/analytics-developers.
+name: PSO stats
+on:
+  schedule:
+    - cron: '41 8 * * *' # 08:41 UTC, about 3:41 AM Eastern
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pso-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check for a new release
+        env:
+          PSO_API_KEY: ${{ secrets.PSO_API_KEY }}
+        run: |
+          if [ -z "$PSO_API_KEY" ]; then
+            echo "::error::The PSO_API_KEY repository secret is missing (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          npx tsx scripts/pso_sync.ts
+      - name: See whether the snapshot changed
+        id: diff
+        run: |
+          if git diff --quiet -- packages/shared/src/cards/psoStats.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Type-check before deploying
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          (cd packages/shared && npx tsc --noEmit -p .)
+          (cd packages/client && npx tsc --noEmit -p .)
+      - name: Commit to main
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          through=$(node -p "require('./packages/shared/src/cards/psoStats.json').releasedThrough")
+          games=$(node -p "require('./packages/shared/src/cards/psoStats.json').totalGames")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/shared/src/cards/psoStats.json
+          git commit -m "PSO stats: released through $through ($games games)"
+          git push origin HEAD:main
+          echo "### New Play Sorcery Online stats: released through $through, $games games" >> "$GITHUB_STEP_SUMMARY"
