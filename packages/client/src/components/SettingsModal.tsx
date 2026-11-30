@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sfx, sfxMuted, setSfxMuted } from '../sfx'
+import { sfx, sfxMuted, setSfxMuted, sfxVolume, setSfxVolume } from '../sfx'
 import { getSetting, setSetting, markHomepageQualityChosen, type CoordSystem, type ReplayVisibility, type HomepageQuality, type Playmat, type TablePace } from '../settings'
 import { fmtCoord } from '../coords'
 import { markUnlocked } from '../achievements'
@@ -41,6 +41,7 @@ const REPLAY_OPTIONS: { value: ReplayVisibility; label: string }[] = [
  *  the rest by settings.ts. Both persist immediately, so changes apply without a Save button. */
 export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const [sound, setSound] = useState(!sfxMuted())
+  const [vol, setVol] = useState(Math.round(sfxVolume() * 100))
   const [oppPopup, setOppPopup] = useState(getSetting('opponentPlayPopup'))
   const [flipOpp, setFlipOpp] = useState(getSetting('flipOpponentCards'))
   const [coords, setCoords] = useState<CoordSystem>(getSetting('coordSystem'))
@@ -48,6 +49,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const [quality, setQuality] = useState<HomepageQuality>(getSetting('homepageQuality'))
   const [mat, setMat] = useState<Playmat>(getSetting('playmat'))
   const [table3d, setTable3d] = useState<boolean>(getSetting('tableView'))
+  const [guideOn, setGuideOn] = useState<boolean>(getSetting('showGuide'))
   const [pace, setPace] = useState<TablePace>(getSetting('tablePace'))
   const [trail, setTrail] = useState(getSetting('showBotTrail'))
 
@@ -67,14 +69,27 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
       <div className="settings-backdrop" onClick={onClose} />
       <div className="modal settings-modal">
         <h3>⚙ Settings</h3>
-        <label className="settings-row" title="Card sounds: draw, play, tap, shuffle, turn chime, etc.">
+        <label className="settings-row" title="Card sounds and game cues: draws, plays, blows landing, wounds, deaths, the turn bell, victory and defeat">
           <input
             type="checkbox"
             checked={sound}
-            onChange={(e) => { const on = e.target.checked; setSound(on); setSfxMuted(!on); if (on) sfx('cuckoo') }}
+            onChange={(e) => { const on = e.target.checked; setSound(on); setSfxMuted(!on); if (on) sfx('yourTurn') }}
           />
           <span>🔊 Sound effects</span>
         </label>
+        {sound && (
+          <label className="settings-row settings-volume" title="How loud the sound effects play">
+            <span>Volume</span>
+            <input
+              type="range" min={0} max={100} step={5} value={vol} data-setting-volume
+              aria-label="Sound effects volume"
+              onChange={(e) => { const v = Number(e.target.value); setVol(v); setSfxVolume(v / 100) }}
+              onPointerUp={() => sfx('strike')}
+              onKeyUp={() => sfx('strike')}
+            />
+            <span className="settings-volnum">{vol}%</span>
+          </label>
+        )}
         <label className="settings-row" title="The big card popup shown in the centre when your opponent plays a card.">
           <input
             type="checkbox"
@@ -109,6 +124,15 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             onChange={(e) => { setTable3d(e.target.checked); setSetting('tableView', e.target.checked) }}
           />
           <span>🎲 3D table view (desktop)</span>
+        </label>
+        <label className="settings-row" title="On your turn, the top bar says in one line what you can do now: play a site, cast a card, move or attack.">
+          <input
+            type="checkbox"
+            data-setting-guide
+            checked={guideOn}
+            onChange={(e) => { setGuideOn(e.target.checked); setSetting('showGuide', e.target.checked) }}
+          />
+          <span>🧭 Show the guide (what you can do now)</span>
         </label>
         <div className="settings-row settings-coords" title="What the realm sits on. The empty squares are printed on the mat as zones.">
           <span>🟩 Playmat</span>

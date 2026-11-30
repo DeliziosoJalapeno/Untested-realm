@@ -1164,7 +1164,7 @@ function GameInner({
   useEffect(() => { sfxTapped.current = tappedNow }, []) // seed once (avoid a mount-time untap)
   useEffect(() => {
     const turnChanged = view.turn !== sfxTurn.current
-    if (turnChanged) { sfxTurn.current = view.turn; sfx('cuckoo') }
+    if (turnChanged) { sfxTurn.current = view.turn; sfx(!isSpectator && view.activePlayer === me ? 'yourTurn' : 'theirTurn') }
     const pn = view.lastPlay?.n ?? 0
     if (pn !== sfxPlayN.current) { sfxPlayN.current = pn; sfx('play') }
     if (tappedNow !== sfxTapped.current) {
@@ -1172,6 +1172,92 @@ function GameInner({
       sfxTapped.current = tappedNow
     }
   }, [view.turn, view.lastPlay?.n, tappedNow])
+
+  // ── Motion and sound for what just happened on the board ─────────────────────────────────────────
+  // Compare each new position with the last: a blow landing (a unit's damage went up) shakes the unit,
+  // floats the number and plays a strike; an Avatar losing life flashes its badge with a heavier
+  // sound; a minion that died (its card reached a cemetery) gets a falling tone; a new site or unit
+  // drops onto the realm; a new turn sweeps a banner in. The first view only seeds the comparison, and
+  // a take-back (the log got shorter) re-seeds silently. Floating numbers live in .fxlayer, a div React
+  // renders empty and never reconciles, so adding to it can't disturb the board.
+  const fxPrev = useRef<{ dmg: Map<string, number>; life: number[]; units: Map<string, string>; sites: Set<string>; graves: Set<string>; logLen: number; winner: number | null; turn: number } | null>(null)
+  const [turnBanner, setTurnBanner] = useState<{ key: number; text: string; mine: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const units = Object.values(view.units) as UnitState[]
+    const now = {
+      dmg: new Map(units.map((u) => [u.id, u.damage ?? 0])),
+      life: view.players.map((p) => (view.units[p.avatarUnitId] as UnitState | undefined)?.life ?? 0),
+      units: new Map(units.map((u) => [u.id, u.cardId])), // unit → its card (to tell a death from a bounce)
+      sites: new Set(Object.keys(view.sites)),
+      graves: new Set(view.players.flatMap((p) => p.cemetery as string[])),
+      logLen: view.log.length,
+      winner: view.winner ?? null,
+      turn: view.turn,
+    }
+    const prev = fxPrev.current
+    fxPrev.current = now
+    if (!prev || now.logLen < prev.logLen) return
+    const root = gameRef.current
+    const fx = root?.querySelector('.fxlayer') as HTMLElement | null
+    const board = boardRef.current
+    const pulse = (el: Element | null | undefined, cls: string, ms = 700) => {
+      if (!el) return
+      el.classList.remove(cls); void (el as HTMLElement).offsetWidth; el.classList.add(cls)
+      window.setTimeout(() => el.classList.remove(cls), ms)
+    }
+    const float = (el: HTMLElement | null, text: string, kind: 'dmg' | 'life') => {
+      if (!fx || !board || !el) return
+      const b = layoutBox(el, board)
+      const n = document.createElement('span')
+      n.className = `fx-float fx-${kind}`; n.textContent = text
+      n.style.left = `${b.left + b.width / 2}px`; n.style.top = `${b.top + b.height * 0.35}px`
+      fx.appendChild(n)
+      window.setTimeout(() => n.remove(), 1300)
+    }
+    let struck = false, died = false, landed = false
+    for (const u of units) {
+      const before = prev.dmg.get(u.id)
+      const d = (u.damage ?? 0) - (before ?? 0)
+      if (before !== undefined && d > 0) {
+        const el = root?.querySelector(`.board [data-unit="${u.id}"]`) as HTMLElement | null
+        pulse(el, 'fx-hit'); float(el, `−${d}`, 'dmg'); struck = true
+      }
+      if (!prev.units.has(u.id)) { pulse(root?.querySelector(`.board [data-unit="${u.id}"]`), 'fx-arrive', 650); landed = true }
+    }
+    for (const id of now.sites) {
+      if (prev.sites.has(id)) continue
+      const s = (view.sites as any)[id]
+      pulse(root?.querySelector(`[data-sq="${s?.x},${s?.y}"]`), 'fx-arrive', 650); landed = true
+    }
+    for (const [id, cardId] of prev.units) {
+      if (now.units.has(id)) continue
+      // gone from the realm: a death if its card has just reached a cemetery (a bounce to hand is quieter)
+      if (now.graves.has(cardId) && !prev.graves.has(cardId)) died = true
+    }
+    let hurt = false
+    view.players.forEach((p, pid) => {
+      const lost = (prev.life[pid] ?? 0) - (now.life[pid] ?? 0)
+      if (lost <= 0) return
+      hurt = true
+      const bar = root?.querySelector(`.playerbar.${pid === me ? 'me' : 'opp'}`) as HTMLElement | null
+      pulse(bar?.querySelector('.medlife') ?? bar, 'fx-hurt', 800)
+      float(root?.querySelector(`.board [data-unit="${p.avatarUnitId}"]`) as HTMLElement | null, `−${lost}`, 'life')
+    })
+    if (now.winner !== null && prev.winner === null) sfx(isSpectator ? 'victory' : now.winner === me ? 'victory' : 'defeat')
+    else if (hurt) sfx('hurt')
+    else if (struck) sfx('strike')
+    else if (died) sfx('death')
+    else if (landed && Object.keys(view.sites).length > prev.sites.size) sfx('land')
+    if (view.turn !== prev.turn && view.phase !== 'over' && view.phase !== 'mulligan') {
+      const mine = !isSpectator && view.activePlayer === me
+      setTurnBanner({ key: view.turn, mine, text: mine ? 'Your turn' : `${view.players[view.activePlayer].name}'s turn` })
+    }
+  }, [view])
+  useEffect(() => {
+    if (!turnBanner) return
+    const t = window.setTimeout(() => setTurnBanner(null), 1700)
+    return () => window.clearTimeout(t)
+  }, [turnBanner])
   // warm the audio cache once
   useEffect(() => { preloadSfx() }, [])
 
@@ -1190,6 +1276,7 @@ function GameInner({
   const [showTrail, setShowTrail] = useState(() => getSetting('showBotTrail'))
   // ⚙ Table view: the realm tilted onto a table in 3D (desktop only; phones keep the flat board)
   const [tableView, setTableView] = useState(() => getSetting('tableView'))
+  const [showGuide, setShowGuide] = useState(() => getSetting('showGuide'))
   // the computer's last turn (botTrail.ts): the player can hide one turn's marks from its recap panel
   const [trailHiddenFor, setTrailHiddenFor] = useState<number | null>(null)
   useEffect(() => subscribeSettings(() => {
@@ -1197,6 +1284,7 @@ function GameInner({
     setPlaymat(getSetting('playmat'))
     setShowTrail(getSetting('showBotTrail'))
     setTableView(getSetting('tableView'))
+    setShowGuide(getSetting('showGuide'))
   }), [])
   const me: PlayerId =
     session.kind === 'online' ? (view.you ?? session.seat ?? 0)
@@ -1637,6 +1725,22 @@ function GameInner({
 
   const myTurn = actingSeatFor(st, view.activePlayer) === realSeat && view.phase === 'main' && !prompt
   const avatar = view.units[myPlayer.avatarUnitId]
+  // ⚙ The guide: one plain line on what you can do right now. Only when nothing else is asking you
+  // something (a prompt, a targeting mode or a dialog says it better), and built only from what is
+  // certainly true of this position, so it never tells you to do something you can't.
+  const guide: string | null = (() => {
+    if (!showGuide || isSpectator || view.phase !== 'main' || prompt || mode.m !== 'idle') return null
+    if (!myTurn) {
+      if (view.interject?.player === me) return 'You may act before they continue. Press Done when you are finished.'
+      const who = view.players[view.activePlayer].name
+      return botControl?.stepMode ? `${who} is taking their turn. Press Next (D) to see each action.` : `${who} is taking their turn.`
+    }
+    const steps: string[] = []
+    if (avatar && !avatar.tapped) steps.push('Click your Avatar to play or draw a site')
+    if (myPlayer.mana > 0) steps.push(`You have ${myPlayer.mana} mana: click a card in your hand to cast it`)
+    steps.push('Click a unit to move or attack')
+    return `${steps.join(' · ')} · then End turn.`
+  })()
   // Animist avatar (or Imposter masked as one): has the `animate` ability, whether
   // innate to its script or granted at runtime. Drives the cast-as-Spirit chooser.
   const avatarHasAnimate = [
@@ -3379,6 +3483,7 @@ function GameInner({
             {session.kind === 'hotseat' ? ` · viewing as ${myPlayer.name}` : ''}
           </span>
         )}
+        {!mobile && guide && <span className="guide" role="status" title="What you can do now (Settings → Show the guide)">{guide}</span>}
         {view.phase !== 'over' && (
           <span className={`turnpill ${!isSpectator && view.activePlayer === me ? 'mine' : 'theirs'}`}>
             {!isSpectator && view.activePlayer === me ? '▶ Your turn' : `▶ ${view.players[view.activePlayer].name}'s turn`}
@@ -3405,6 +3510,12 @@ function GameInner({
         )}
       </header>
 
+      {/* a new turn: a banner sweeps across the realm (role=status, so screen readers hear it too) */}
+      {turnBanner && (
+        <div key={turnBanner.key} className={`turn-banner ${turnBanner.mine ? 'mine' : 'theirs'}`} role="status">
+          <span>{turnBanner.text}</span>
+        </div>
+      )}
       {/* DESKTOP: a short rail with only what you use every turn (Undo, Chat, End turn). Every other
           tool lives in the ☰ Menu in the top bar, so the screen shows what matters now. */}
       {!mobile && (
@@ -3932,6 +4043,8 @@ function GameInner({
           className={`board ${flip ? 'flipped' : ''} ${flipOppCards ? 'opp-flip' : ''} ${subView ? 'subview' : ''} ${faqView ? 'faq-mode' : ''} ${stView ? 'subtype-mode' : ''} ${dirHover ? 'belt-focus' : ''} ${yogImg ? 'yog-present' : ''}`}
           style={{ transform: `scale(${boardScale * zoom})`, transformOrigin: 'top left' }}
         >
+          {/* floating damage numbers (see the motion effect); React renders it empty and never touches its children */}
+          <div className="fxlayer" aria-hidden="true" />
           {rows.map((ry) => {
             const y = flip ? ry : GRID_H - 1 - ry
             return (

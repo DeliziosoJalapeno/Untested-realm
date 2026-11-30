@@ -49,6 +49,8 @@ import ReplayViewer from './components/ReplayViewer'
 import ReplaysPage from './components/ReplaysPage'
 import MetaLabPage from './components/MetaLabPage'
 import { autoLogBotGame } from './testingLog'
+import { describeTakeBack, type TakeBack } from './takeBack'
+import { relabelCoords } from './coords'
 import BugsAdminPage from './components/BugsAdminPage'
 import { startReplay, type ReplayRecord } from './replay'
 import { emptyUndoHistory, popUndo, pushUndo, type UndoHistory } from './undoHistory'
@@ -270,6 +272,8 @@ export default function App() {
   useEffect(() => { if (error) sfx('error') }, [error]) // the red message gets the error chime
   const [searching, setSearching] = useState(false) // autobattle: waiting for an opponent
   const [undoAsk, setUndoAsk] = useState<string | null>(null)
+  // a take-back on this device, waiting for the player's yes (see askLocalUndo)
+  const [takeBack, setTakeBack] = useState<TakeBack | null>(null)
   const [editorAsk, setEditorAsk] = useState<string | null>(null)
   const [sealed, setSealed] = useState<SealedStateMsg | null>(null) // sealed deckbuild phase
   // live chat bubbles: a player's canned phrase shows on the board for CHAT_BUBBLE_MS then self-removes
@@ -681,6 +685,13 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session])
 
+  /** Undo by request (games on this device): show what would be taken back and ask; the computer refuses
+   *  a take-back of a move that revealed hidden information (takeBack.ts). */
+  function askLocalUndo(mode: 'bot' | 'hotseat') {
+    const h = localHistory.current
+    if (!localRef.current || h.snaps.length === 0) { setTakeBack({ lines: [], blocked: 'There is nothing to take back yet.', mode }); return }
+    setTakeBack(describeTakeBack(h.snaps[h.snaps.length - 1], localRef.current, mode))
+  }
   function localUndo() {
     if (!localRef.current || localHistory.current.snaps.length === 0) return
     invalidateBotThink() // a rolled-back position must not be answered by a stale worker reply
@@ -739,7 +750,7 @@ export default function App() {
       local: state,
       view: null,
       noAchv,
-      requestUndo: localUndo, // both players share the screen: undo is by consent
+      requestUndo: () => askLocalUndo('hotseat'), // both players share the screen: undo is by consent
       onSaveReplay: saveReplay,
       onReportBug: reportBugLocal,
       onFlagForReview: flagForReview,
@@ -1053,7 +1064,7 @@ export default function App() {
       view: null,
       stepBot,
       botDifficulty: difficulty,
-      requestUndo: localUndo, // the computer is a gracious opponent
+      requestUndo: () => askLocalUndo('bot'), // asked first; the computer refuses only a take-back that would hide what was revealed
       onSaveReplay: saveReplay,
       onReportBug: reportBugLocal,
       onFlagForReview: flagForReview,
@@ -1624,6 +1635,44 @@ export default function App() {
           }}>Leave</button>
           {/* Leave keeps the room open for rejoin; Close deletes it (server replies roomClosed). */}
           <button onClick={() => netRef.current?.closeRoom()} title="Delete this room">Close room</button>
+        </div>
+      )}
+      {takeBack && (
+        <div className="modal takeback" style={{ zIndex: 120 }} role="dialog" aria-label="Take back your last move">
+          <h3>↩ {takeBack.blocked && takeBack.lines.length === 0 ? 'Nothing to take back' : 'Take back your last move?'}</h3>
+          {takeBack.lines.length > 0 && (
+            <>
+              <p className="tb-what">{takeBack.mode === 'bot' ? 'This would undo:' : 'This would undo (both players should agree):'}</p>
+              <ul className="tb-lines">{takeBack.lines.slice(-8).map((l, i) => <li key={i}>{relabelCoords(l)}</li>)}</ul>
+            </>
+          )}
+          {takeBack.blocked ? (
+            <>
+              {takeBack.lines.length > 0 && <p className="tb-blocked">{relabelCoords(takeBack.blocked)}</p>}
+              {takeBack.lines.length === 0 && <p>{takeBack.blocked}</p>}
+              <button data-confirm onClick={() => setTakeBack(null)}>OK</button>
+            </>
+          ) : (
+            <>
+              <button
+                data-confirm
+                onClick={() => {
+                  const undone = takeBack.lines[0]
+                  setTakeBack(null)
+                  localUndo()
+                  // the take-back goes in the game log, so the game's story stays honest
+                  const st = localRef.current
+                  if (st && undone) {
+                    st.log.push({ turn: st.turn, msg: `↩ Took back: ${undone}` } as any)
+                    setSession((cur) => (cur?.local ? { ...cur, local: st } : cur))
+                  }
+                }}
+              >
+                {takeBack.mode === 'bot' ? 'Take it back' : 'We agree: take it back'}
+              </button>
+              <button onClick={() => setTakeBack(null)}>Keep playing</button>
+            </>
+          )}
         </div>
       )}
       {undoAsk && (

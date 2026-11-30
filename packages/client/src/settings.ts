@@ -45,6 +45,8 @@ export interface Settings {
   showBotTrail: boolean
   /** desktop: the realm as a tilted 3D table (on) or the flat top-down board (off). Phones always use flat. */
   tableView: boolean
+  /** a one-line "what you can do now" guide in the top bar on your turn */
+  showGuide: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -57,6 +59,7 @@ const DEFAULTS: Settings = {
   tablePace: 'table',
   showBotTrail: true,
   tableView: true,
+  showGuide: true,
 }
 
 const KEY = 'sorcery-settings'

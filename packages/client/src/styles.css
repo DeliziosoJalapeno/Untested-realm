@@ -3226,3 +3226,78 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 }
 .game.table-view .modal h3, .game.table-view .promptbanner, .game.table-view .gm-head { font-family: 'Cinzel', Georgia, serif; }
 .game.table-view .modal h3 { letter-spacing: .03em; }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+   MOTION: what just happened, shown (Game.tsx "Motion and sound" effect). All of it is skipped
+   under prefers-reduced-motion.
+   ════════════════════════════════════════════════════════════════════════════════════════════ */
+.fxlayer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+.fx-float {
+  position: absolute; transform: translate(-50%, 0); pointer-events: none;
+  font: 900 28px/1 'Cinzel', Georgia, serif; color: #ffd9cf; letter-spacing: .02em;
+  text-shadow: 0 2px 0 #5a0d06, 0 0 10px rgba(255, 80, 50, .9), 0 0 2px #000;
+  animation: fx-rise 1.25s ease-out forwards;
+}
+.fx-float.fx-life { color: #fff; font-size: 34px; text-shadow: 0 2px 0 #4a0805, 0 0 14px rgba(230, 40, 30, 1), 0 0 2px #000; }
+@keyframes fx-rise {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(.6); }
+  15% { opacity: 1; transform: translate(-50%, -6px) scale(1.15); }
+  70% { opacity: 1; transform: translate(-50%, -34px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -52px) scale(.95); }
+}
+/* a blow lands: the unit shudders and flashes */
+.fx-hit { animation: fx-shake .5s cubic-bezier(.36, .07, .19, .97) both; }
+.fx-hit::after { content: ''; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; background: radial-gradient(circle, rgba(255, 90, 60, .55), transparent 70%); animation: fx-flash .5s ease-out forwards; }
+@keyframes fx-shake {
+  10%, 90% { translate: -1px 0; } 20%, 80% { translate: 3px 0; }
+  30%, 50%, 70% { translate: -5px 0; } 40%, 60% { translate: 5px 0; }
+}
+@keyframes fx-flash { from { opacity: 1; } to { opacity: 0; } }
+/* an Avatar wounded: its life badge (or bar) flashes red */
+.fx-hurt { animation: fx-hurt .8s ease-out; }
+@keyframes fx-hurt { 0% { filter: none; } 20% { filter: brightness(1.8) saturate(1.6) drop-shadow(0 0 10px #ff3a24); scale: 1.25; } 100% { filter: none; scale: 1; } }
+/* a card arrives on the realm: it drops from above and settles */
+.fx-arrive { animation: fx-drop .6s cubic-bezier(.2, .9, .3, 1.15) both; }
+/* translate/scale (not transform) so a card that's turned (tapped) keeps its rotation while it drops */
+@keyframes fx-drop { 0% { opacity: 0; translate: 0 -46px; scale: 1.18; filter: drop-shadow(0 30px 18px rgba(0, 0, 0, .7)); } 60% { opacity: 1; } 100% { opacity: 1; translate: 0 0; scale: 1; } }
+/* a new turn: a banner sweeps across the middle of the screen */
+.turn-banner {
+  position: absolute; left: 0; right: 0; top: 38%; z-index: 260; display: grid; place-items: center; pointer-events: none;
+  animation: tb-life 1.7s ease-in-out forwards;
+}
+.turn-banner span {
+  font: 700 44px/1 'Cinzel', Georgia, serif; letter-spacing: .08em; color: #f6e3b4; padding: 16px 70px;
+  background: linear-gradient(90deg, transparent, rgba(24, 16, 8, .92) 18%, rgba(24, 16, 8, .92) 82%, transparent);
+  border-top: 1px solid rgba(233, 196, 106, .55); border-bottom: 1px solid rgba(233, 196, 106, .55);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .8), 0 0 22px rgba(233, 196, 106, .35);
+}
+.turn-banner.theirs span { color: #d7d3e8; border-color: rgba(170, 160, 220, .45); text-shadow: 0 2px 10px rgba(0, 0, 0, .8); }
+@keyframes tb-life {
+  0% { opacity: 0; transform: translateX(-60px); } 18% { opacity: 1; transform: none; }
+  78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(60px); }
+}
+.game.mobile .turn-banner span { font-size: 24px; padding: 8px 36px; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-hit, .fx-hurt, .fx-arrive { animation: none; }
+  .fx-hit::after { animation: none; display: none; }
+  .fx-float { animation: fx-fade 1.2s linear forwards; }
+  .turn-banner { animation: fx-fade 1.7s linear forwards; }
+  @keyframes fx-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+}
+
+/* the guide: what you can do now, one line in the top bar */
+.topbar .guide {
+  flex: 1 1 auto; min-width: 0; margin: 0 12px; padding: 5px 14px; border-radius: 999px;
+  font-size: 13px; color: #f0e2c0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+  background: rgba(233, 196, 106, .08); border: 1px solid rgba(233, 196, 106, .28);
+  animation: guide-in .3s ease-out;
+}
+@keyframes guide-in { from { opacity: 0; } to { opacity: 1; } }
+/* the take-back dialog */
+.modal.takeback { max-width: 520px; }
+.modal.takeback .tb-what { margin: 4px 0; color: #b9b2a0; font-size: 13px; }
+.modal.takeback .tb-lines { margin: 0 0 10px; padding-left: 18px; max-height: 200px; overflow-y: auto; font-size: 14px; line-height: 1.45; }
+.modal.takeback .tb-blocked { color: #ffcf9a; font-size: 13px; line-height: 1.45; }
+.settings-volume { display: grid; grid-template-columns: auto 1fr 44px; align-items: center; gap: 10px; }
+.settings-volume input[type="range"] { width: 100%; accent-color: #e9c46a; }
+.settings-volnum { text-align: right; font-variant-numeric: tabular-nums; color: #b9b2a0; font-size: 13px; }
