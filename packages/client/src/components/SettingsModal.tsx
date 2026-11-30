@@ -47,6 +47,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const [replayVis, setReplayVis] = useState<ReplayVisibility>(getSetting('replayVisibility'))
   const [quality, setQuality] = useState<HomepageQuality>(getSetting('homepageQuality'))
   const [mat, setMat] = useState<Playmat>(getSetting('playmat'))
+  const [table3d, setTable3d] = useState<boolean>(getSetting('tableView'))
   const [pace, setPace] = useState<TablePace>(getSetting('tablePace'))
   const [trail, setTrail] = useState(getSetting('showBotTrail'))
 
@@ -99,6 +100,15 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             onChange={(e) => { setTrail(e.target.checked); setSetting('showBotTrail', e.target.checked) }}
           />
           <span>🧭 Mark the computer's last turn on the board</span>
+        </label>
+        <label className="settings-row" title="The realm lies on a table, tilted away from you in 3D. Turn it off for the flat, top-down board. Phones always use the flat board.">
+          <input
+            type="checkbox"
+            data-setting-tableview
+            checked={table3d}
+            onChange={(e) => { setTable3d(e.target.checked); setSetting('tableView', e.target.checked) }}
+          />
+          <span>🎲 3D table view (desktop)</span>
         </label>
         <div className="settings-row settings-coords" title="What the realm sits on. The empty squares are printed on the mat as zones.">
           <span>🟩 Playmat</span>

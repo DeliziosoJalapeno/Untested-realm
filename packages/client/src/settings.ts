@@ -43,6 +43,8 @@ export interface Settings {
   tablePace: TablePace
   /** keep the computer's last turn marked on the board (moves, new cards, damage, deaths) and listed by it */
   showBotTrail: boolean
+  /** desktop: the realm as a tilted 3D table (on) or the flat top-down board (off). Phones always use flat. */
+  tableView: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -54,6 +56,7 @@ const DEFAULTS: Settings = {
   playmat: 'felt',
   tablePace: 'table',
   showBotTrail: true,
+  tableView: true,
 }
 
 const KEY = 'sorcery-settings'

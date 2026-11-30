@@ -22,6 +22,7 @@ describe('Save scenario from a replay', () => {
     const rec = startReplay('hotseat', [starterDecks[0] as any, starterDecks[1] as any], ['A', 'B'], 5, 0, null, false)
     for (const seat of [0, 1] as const) { applyAction(g, seat, { t: 'keepHand' }); rec.actions.push({ seat, action: { t: 'keepHand' } }) }
     const { container } = render(<ReplayViewer replay={rec} onLeave={() => {}} />)
+    fireEvent.click(container.querySelector('[data-menu-toggle]')!) // "Save board as scenario" is in the ☰ Menu
     fireEvent.click(container.querySelector('[data-save-scenario="1"]')!)
     fireEvent.change(container.querySelector('[data-scen-name]')!, { target: { value: 'From replay' } })
     await act(async () => { fireEvent.click(container.querySelector('[data-scen-save]')!) })

@@ -14,7 +14,11 @@ function surfaceButtonFor(name: string): Element | null {
   const id = usummon(g, 0, name, 2, 1)
   const u = g.units[id]; u.region = 'underground'; u.enteredTurn = -5; u.tapped = false
   const h = new GameHarness(g).mount(); active = h
-  if (!h.container.querySelector(`[data-unit="${id}"]`)) h.click(h.container.querySelector('[title="Toggle subsurface view (S)"]') as HTMLElement)
+  if (!h.container.querySelector(`[data-unit="${id}"]`)) {
+    // the Subsurface view lives in the ☰ Menu (desktop)
+    h.click(h.container.querySelector('[data-menu-toggle]') as HTMLElement)
+    h.click(h.container.querySelector('[title="Toggle subsurface view (S)"]') as HTMLElement)
+  }
   h.click(h.container.querySelector(`[data-unit="${id}"]`) as HTMLElement)
   return h.container.querySelector(`[data-vmove="surface"][data-source="${id}"]`)
 }

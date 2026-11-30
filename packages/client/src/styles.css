@@ -3066,3 +3066,163 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .ml-voidpick { display: inline-flex; gap: 4px; align-items: center; }
 .ml-editing > td { background: #1d2234; }
 .ml-editor { padding: 6px 2px; }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+   TABLE VIEW (⚙ "3D table", desktop): the realm lies on a table, tilted away from you in 3D.
+   It's the same DOM board as the flat view, so every click target, prompt and overlay keeps
+   working: .boardviewport supplies the perspective and .boardzoom tilts. Browsers hit-test 3D
+   transforms natively. Measurements that convert to board space use layout offsets
+   (Game.tsx layoutBox), which ignore the tilt. Phones always use the flat board.
+   ════════════════════════════════════════════════════════════════════════════════════════════ */
+.game.table-view {
+  --tilt: 24deg;
+  --table-wood:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='340'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.003 .07' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .05 0 0 0 0 .02 0 0 0 .6 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 50% 38%, #4a2f1b 0%, #34210f 48%, #1b1008 100%);
+  --void-stars:
+    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, .85) 50%, transparent 52%),
+    radial-gradient(1px 1px at 68% 14%, rgba(255, 255, 255, .7) 50%, transparent 52%),
+    radial-gradient(1.4px 1.4px at 38% 64%, rgba(255, 226, 180, .8) 50%, transparent 52%),
+    radial-gradient(1px 1px at 84% 72%, rgba(255, 255, 255, .6) 50%, transparent 52%),
+    radial-gradient(1px 1px at 52% 40%, rgba(200, 215, 255, .7) 50%, transparent 52%),
+    radial-gradient(1px 1px at 24% 86%, rgba(255, 255, 255, .55) 50%, transparent 52%),
+    radial-gradient(ellipse at 70% 30%, rgba(150, 70, 40, .30), transparent 58%),
+    radial-gradient(ellipse at 25% 75%, rgba(70, 60, 140, .28), transparent 60%),
+    #07050c;
+}
+.game.table-view > .table { background: var(--table-wood); }
+/* the perspective lives on the board's immediate container: perspective only reaches direct children */
+.game.table-view .boardviewport { perspective: 1500px; perspective-origin: 50% 0%; }
+.game.table-view .boardzoom { transform: rotateX(var(--tilt)); transform-origin: 50% 100%; }
+/* the playmat moves onto the tilted board so it lies flat on the table under the realm */
+.game.table-view .boardscaler::before { display: none; }
+.game.table-view .boardzoom::before {
+  content: ''; position: absolute; inset: -14px -16px; z-index: -1; border-radius: 14px; pointer-events: none;
+  background: var(--mat-bg, linear-gradient(#1a1626, #0f0c18));
+  box-shadow: 0 34px 46px rgba(0, 0, 0, .7), 0 8px 14px rgba(0, 0, 0, .5), inset 0 0 0 2px rgba(255, 215, 150, .18), inset 0 0 60px rgba(0, 0, 0, .5);
+}
+/* the void between the sites: a starfield */
+.game.table-view .square.void {
+  background: var(--void-stars) !important;
+  border: 1px solid rgba(255, 220, 170, .08) !important;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, .6);
+}
+/* cards on the realm cast shadows onto it */
+.game.table-view .square.sited, .game.table-view .square.rubble { box-shadow: 0 7px 14px rgba(0, 0, 0, .6), 0 2px 3px rgba(0, 0, 0, .5); }
+.game.table-view .board .unit { filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .55)); }
+/* the action panel opens inside the tilted realm: stretch it back up so its text reads upright */
+.game.table-view .actionfloat { transform: scaleY(calc(1 / cos(var(--tilt)))); transform-origin: top left; }
+
+/* your hand, fanned. Each card knows its place (--i of --n, set inline) and turns about a point far
+   below the hand, so the fan arcs like cards held in a hand. Hover lifts a card straight up. */
+.game.table-view .hand { flex-wrap: nowrap; justify-content: center; gap: 0; padding: 18px 24px 0; }
+.game.table-view .hand .handcard {
+  margin-left: -26px;
+  transform-origin: 50% 340%;
+  transform: rotate(calc((var(--i, 0) - (var(--n, 1) - 1) / 2) * 3.2deg));
+  transition: transform .18s ease-out, box-shadow .18s ease-out;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, .55);
+}
+.game.table-view .hand > .handcard:first-child, .game.table-view .hand > .hand-spacer + .handcard { margin-left: 0; }
+.game.table-view .hand .handcard:hover, .game.table-view .hand .handcard.selected {
+  transform: translateY(-22px) scale(1.1); z-index: 5; outline: none;
+  box-shadow: 0 16px 26px rgba(0, 0, 0, .6), 0 0 0 2px #e9c46a;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game.table-view .hand .handcard { transition: none; }
+}
+
+/* table view: each empty square's number, faint, like the printed realm */
+.sqnum {
+  position: absolute; left: 8px; bottom: 6px; z-index: 1; pointer-events: none;
+  font: 600 15px/1 'Cinzel', Georgia, serif; color: rgba(255, 228, 190, .32); letter-spacing: .5px;
+}
+/* your player bar sits in front of the tilted realm's near edge */
+.game.table-view .table > .playerbar { position: relative; z-index: 3; }
+/* cards in the fan line up along the bottom; the shadow belongs to the card, not its (taller) slot */
+.game.table-view .hand { align-items: flex-end; }
+.game.table-view .hand .handcard { box-shadow: none; }
+.game.table-view .hand .handcard .handimg { box-shadow: 0 6px 14px rgba(0, 0, 0, .55); border-radius: 6px; }
+.game.table-view .hand .handcard:hover, .game.table-view .hand .handcard.selected { box-shadow: none; }
+.game.table-view .hand .handcard:hover .handimg, .game.table-view .hand .handcard.selected .handimg { box-shadow: 0 16px 26px rgba(0, 0, 0, .6), 0 0 0 2px #e9c46a; }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+   A SIMPLER GAME SCREEN (desktop). The left rail holds only the every-turn actions (Undo, Chat,
+   End turn); everything else is one ☰ Menu; keyboard shortcuts are on ? instead of a strip of
+   hints across the top.
+   ════════════════════════════════════════════════════════════════════════════════════════════ */
+.topbar .tb-menu, .topbar .tb-help {
+  font: 600 14px/1 'Cinzel', Georgia, serif; letter-spacing: .04em; padding: 8px 14px; margin: 0 4px;
+  background: linear-gradient(#3a2f22, #2a2118); border: 1px solid #8a6a3a; color: #f3dfb5; border-radius: 8px;
+}
+.topbar .tb-help { width: 34px; padding: 8px 0; border-radius: 50%; }
+.topbar .tb-menu:hover:not(:disabled), .topbar .tb-help:hover:not(:disabled), .topbar .tb-menu.open { background: linear-gradient(#4a3c2b, #33291d); border-color: #c79a52; }
+.gamemenu-backdrop { position: absolute; inset: 0; z-index: 240; }
+.gamemenu {
+  position: absolute; top: 48px; right: 12px; z-index: 241; width: 300px; padding: 8px;
+  display: grid; gap: 6px; border-radius: 12px;
+  background: linear-gradient(#211a13, #17120d); border: 1px solid #6e5430;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 225, 170, .08);
+  animation: gm-in .14s ease-out;
+}
+@keyframes gm-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.gm-group { display: grid; gap: 2px; }
+.gm-group + .gm-group { border-top: 1px solid rgba(255, 220, 160, .12); padding-top: 6px; }
+.gm-head { font: 600 11px/1 'Cinzel', Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: #b89a6a; padding: 4px 8px; }
+.gamemenu button {
+  display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 8px; width: 100%; margin: 0;
+  background: transparent; border: 1px solid transparent; color: #efe4cc; text-align: left; padding: 7px 8px; font-size: 14px; border-radius: 8px;
+}
+.gamemenu button:hover:not(:disabled) { background: rgba(255, 215, 150, .08); border-color: rgba(255, 215, 150, .18); }
+.gamemenu button.on { background: rgba(233, 196, 106, .14); border-color: rgba(233, 196, 106, .45); }
+.gamemenu button.on .gm-l::after { content: ' ✓'; color: #e9c46a; }
+.gamemenu button.gm-danger { color: #ff9b8a; }
+.gamemenu .gm-i { font-size: 17px; text-align: center; }
+.gamemenu kbd, .shortcuts-sheet kbd {
+  font: 600 11px/1 ui-monospace, Menlo, monospace; color: #e9d3a6; background: #2b2219; border: 1px solid #6e5430;
+  border-bottom-width: 2px; border-radius: 4px; padding: 3px 6px; min-width: 18px; text-align: center;
+}
+.shortcuts-sheet { width: 520px; max-width: 92%; }
+.shortcuts-sheet dl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; margin: 10px 0 16px; }
+.shortcuts-sheet dl > div { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 8px; }
+.shortcuts-sheet dt { text-align: right; } .shortcuts-sheet dd { margin: 0; font-size: 14px; }
+
+/* End turn: the one big button you press every turn — a brass disc at the foot of the rail */
+.game.scaled .railbtn.railturn {
+  width: 84px; height: 84px; border-radius: 50%; margin-top: auto; margin-bottom: 8px; padding: 0;
+  background: radial-gradient(circle at 35% 30%, #f3d58e 0%, #c8973f 38%, #8a5f22 72%, #5c3d14 100%);
+  border: 3px solid #3d2a10; color: #2a1a06; box-shadow: 0 8px 18px rgba(0, 0, 0, .6), inset 0 2px 3px rgba(255, 245, 210, .6), inset 0 -4px 8px rgba(60, 30, 0, .5);
+  font-family: 'Cinzel', Georgia, serif;
+}
+.game.scaled .railbtn.railturn .ri { font-size: 20px; }
+.game.scaled .railbtn.railturn .rl { font-size: 12px; font-weight: 700; opacity: 1; letter-spacing: .03em; }
+.game.scaled .railbtn.railturn:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.game.scaled .railbtn.railturn:disabled { background: radial-gradient(circle at 35% 30%, #6a6458, #3c3830 70%); color: #9a9384; border-color: #2a2620; box-shadow: none; }
+
+/* the turn banner */
+.game.scaled .turnpill { font-family: 'Cinzel', Georgia, serif; letter-spacing: .05em; }
+
+/* ── table view: portraits, card backs, and type with some character ── */
+.medallion, .handbacks { display: none; }
+.game.table-view .playerbar .medallion {
+  display: inline-flex; position: relative; width: 48px; height: 48px; flex: 0 0 48px; margin: -8px 2px -8px -4px;
+  border-radius: 50%; padding: 2px; background: linear-gradient(#e7c27a, #8a5f22); box-shadow: 0 4px 10px rgba(0, 0, 0, .6);
+}
+.game.table-view .playerbar .medimg { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 22%; }
+.game.table-view .playerbar .medlife {
+  position: absolute; right: -8px; bottom: -6px; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px;
+  display: grid; place-items: center; font: 700 13px/1 'Cinzel', Georgia, serif; color: #fff;
+  background: radial-gradient(circle at 35% 30%, #e0604d, #9e2a1d 70%); border: 2px solid #3a120c; box-shadow: 0 2px 5px rgba(0, 0, 0, .55);
+}
+.game.table-view .playerbar.me .medlife { background: radial-gradient(circle at 35% 30%, #5d9be0, #234f8e 70%); border-color: #0f2340; }
+.game.table-view .playerbar .bar-life { display: none; }
+.game.table-view .playerbar .barname { font: 700 15px/1 'Cinzel', Georgia, serif; letter-spacing: .03em; color: #f3dfb5; }
+.game.table-view .playerbar.opp .handbacks { display: inline-flex; align-items: flex-end; height: 34px; margin: -6px 4px; }
+.game.table-view .playerbar.opp .handback { width: 22px; height: auto; margin-left: -12px; border-radius: 3px; box-shadow: 0 2px 5px rgba(0, 0, 0, .6); transform: rotate(calc(var(--r, 0) * 1deg)); }
+.game.table-view .playerbar.opp .handback:first-child { margin-left: 0; }
+.game.table-view .table > .playerbar {
+  background: linear-gradient(rgba(28, 20, 13, .92), rgba(20, 14, 9, .92)); border: 1px solid rgba(214, 170, 100, .35);
+  border-radius: 12px; box-shadow: 0 6px 16px rgba(0, 0, 0, .45);
+}
+.game.table-view .modal h3, .game.table-view .promptbanner, .game.table-view .gm-head { font-family: 'Cinzel', Georgia, serif; }
+.game.table-view .modal h3 { letter-spacing: .03em; }

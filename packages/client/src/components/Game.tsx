@@ -89,6 +89,7 @@ import { hasFaq, faqFor } from '../faq'
 import { CHAT_PHRASES } from '../chatPhrases'
 import { sfx, preloadSfx, type SfxKey } from '../sfx'
 import { getSetting, subscribeSettings } from '../settings'
+import SettingsModal from './SettingsModal'
 import { fmtCoord as squareLabel, relabelCoords } from '../coords'
 import { auraStackLayout } from '../auraStack'
 import { drawableMarks, type BotTrail, type TrailMark } from '../botTrail'
@@ -444,6 +445,10 @@ function GameInner({
   const [zoneView, setZoneView] = useState<{ pid: PlayerId; zone: 'cemetery' | 'banished' | 'collection' } | null>(null)
   const [barInfo, setBarInfo] = useState<PlayerId | null>(null) // expandable player detail popup (thresholds, zones…)
   const [confirmConcede, setConfirmConcede] = useState(false) // concede asks first (it ends the game)
+  // desktop ☰ Menu (views, tools, help), the keyboard-shortcuts sheet (?) and Settings, in-game
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmEndTurn, setConfirmEndTurn] = useState(false) // ending with an untapped avatar asks first
   const [confirmKeep, setConfirmKeep] = useState(false) // keeping the opening hand asks first (mulligan doesn't)
   const [addTimeOpen, setAddTimeOpen] = useState(false) // gift-time-to-opponent chooser (click their clock)
@@ -746,11 +751,14 @@ function GameInner({
     const board = gameRef.current?.querySelector('.board') as HTMLElement | null
     const el = gameRef.current?.querySelector(`[data-unit="${mode.unitId}"]`) as HTMLElement | null
     if (!board || !el) { setUnitAnchor(null); return }
-    const br = board.getBoundingClientRect()
-    const er = el.getBoundingClientRect()
-    const boardW = GRID_W * (SQ_W + GAP)
-    const scale = br.width / boardW || 1
-    const next = { left: (er.left - br.left) / scale, right: (er.right - br.left) / scale, top: (er.top - br.top) / scale }
+    // LAYOUT coordinates (offsetLeft/Top up to the board), not screen rects: they ignore every transform,
+    // so the anchor is exact both on the flat board and when the realm is tilted onto the table in 3D
+    const b = layoutBox(el, board)
+    // a tapped card is turned a quarter: its visible box is the layout box rotated about its centre
+    const turned = el.classList.contains('tapped')
+    const w = turned ? b.height : b.width, h = turned ? b.width : b.height
+    const cx = b.left + b.width / 2, cy = b.top + b.height / 2
+    const next = { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2 }
     setUnitAnchor((prev) => (prev && Math.abs(prev.left - next.left) < 0.5 && Math.abs(prev.top - next.top) < 0.5 && Math.abs(prev.right - next.right) < 0.5 ? prev : next))
   }, [mode, view])
 
@@ -1180,12 +1188,15 @@ function GameInner({
   // ⚙ Playmat (the mat under the realm, styles.css .mat-*) and ⚙ "Mark the computer's last turn"
   const [playmat, setPlaymat] = useState(() => getSetting('playmat'))
   const [showTrail, setShowTrail] = useState(() => getSetting('showBotTrail'))
+  // ⚙ Table view: the realm tilted onto a table in 3D (desktop only; phones keep the flat board)
+  const [tableView, setTableView] = useState(() => getSetting('tableView'))
   // the computer's last turn (botTrail.ts): the player can hide one turn's marks from its recap panel
   const [trailHiddenFor, setTrailHiddenFor] = useState<number | null>(null)
   useEffect(() => subscribeSettings(() => {
     setFlipOppCards(getSetting('flipOpponentCards'))
     setPlaymat(getSetting('playmat'))
     setShowTrail(getSetting('showBotTrail'))
+    setTableView(getSetting('tableView'))
   }), [])
   const me: PlayerId =
     session.kind === 'online' ? (view.you ?? session.seat ?? 0)
@@ -1580,8 +1591,12 @@ function GameInner({
         case 'q': h.onHelp(); break // toggle the GUI symbol legend
         case 'f': h.onFaq(); break // toggle the FAQ view
         case 'z': h.onSubtype(); break // toggle the Subtype view
-        case 'escape': h.onSkipPrompt(); break // decline an optional prompt (Lord of the Void "may banish")
+        case 'escape': // close the menu / shortcuts first; otherwise decline an optional prompt (Lord of the Void "may banish")
+          if (document.querySelector('.gamemenu, .shortcuts-sheet')) { setMenuOpen(false); setShortcutsOpen(false); break }
+          h.onSkipPrompt(); break
         case 'backspace': h.onUndo(); break // undo (or request an undo online)
+        case '?': setShortcutsOpen((v) => !v); break // the keyboard-shortcuts sheet
+        case 'm': setMenuOpen((v) => !v); break // the ☰ Menu
         case 'enter': { // confirm: click the current on-screen confirm button, if enabled
           const root = gameRef.current
           if (!root) return
@@ -1898,24 +1913,16 @@ function GameInner({
     // Yog-Sothoth occupies every square but shows as one chip + a full-realm wash, so it draws no links.
     const bodies = (Object.values(view.units) as UnitState[]).filter((u) => !u.size && u.name !== 'Yog-Sothoth' && (u.extraSquares?.length ?? 0) > 0)
     if (!board || !bodies.length) { setBodyLines((p) => (p.length ? [] : p)); return }
-    const brect = board.getBoundingClientRect()
-    // Derive the ACTUAL content→screen scale from the board itself (its on-screen size ÷ its
-    // layout size). This folds in EVERY ancestor transform — boardScale AND the desktop/mobile
-    // uiScale — so the measured centroids land in the board's own (untransformed) coordinate
-    // space, which is what the absolutely-positioned link divs use. (Dividing by boardScale
-    // alone was wrong whenever uiScale ≠ 1, pulling every point toward the board's corner.)
-    const sx = brect.width / (board.offsetWidth || 1)
-    const sy = brect.height / (board.offsetHeight || 1)
-    const toBoard = (r: DOMRect) => ({
-      x: (r.left + r.width / 2 - brect.left) / sx,
-      y: (r.top + r.height / 2 - brect.top) / sy,
-    })
+    // Centroids in the board's own (untransformed) coordinate space, which is what the absolutely-
+    // positioned link divs use. Read from LAYOUT offsets (layoutBox), which ignore every ancestor
+    // transform — boardScale, the uiScale and the 3D table tilt alike.
+    const toBoard = (el: HTMLElement) => { const b = layoutBox(el, board); return { x: b.left + b.width / 2, y: b.top + b.height / 2 } }
     const segs: { key: string; ax: number; ay: number; bx: number; by: number; mine: boolean; z: number }[] = []
     for (const u of bodies) {
       const centerBySq = new Map<string, { x: number; y: number }>()
       board.querySelectorAll(`.unit[data-unit="${u.id}"]`).forEach((el) => {
         const sq = el.closest('.square')?.getAttribute('data-sq')
-        if (sq) centerBySq.set(sq, toBoard(el.getBoundingClientRect()))
+        if (sq) centerBySq.set(sq, toBoard(el as HTMLElement))
       })
       const parts = occupiedSquares(u)
       for (let i = 0; i < parts.length; i++) {
@@ -3323,7 +3330,7 @@ function GameInner({
   }
 
   return (
-    <div ref={gameRef} className={`game mat-${playmat} ${mobile ? 'mobile' : 'scaled'} ${mobile && handOpen ? 'hand-open' : ''} ${mobile && logsOpen ? 'logs-open' : ''}`} onMouseLeave={() => showHover(null)} onPointerDown={tapPreview}
+    <div ref={gameRef} className={`game mat-${playmat} ${mobile ? 'mobile' : 'scaled'} ${tableView && !mobile ? 'table-view' : ''} ${mobile && handOpen ? 'hand-open' : ''} ${mobile && logsOpen ? 'logs-open' : ''}`} onMouseLeave={() => showHover(null)} onPointerDown={tapPreview}
       style={mobile
         ? { transform: `scale(${uiScale})`, transformOrigin: 'center center' }
         : {
@@ -3378,27 +3385,14 @@ function GameInner({
             {view.interject && (view.interject.player === me ? ' · you interject' : ` · ${view.players[view.interject.player].name} interjects`)}
           </span>
         )}
-        {/* DESKTOP: the action buttons move to the left rail (.d-leftmenu); the top bar shows a
-            keyboard-shortcut legend (left-aligned) instead. MOBILE: icons live in .m-leftmenu and
+        {/* DESKTOP: the every-turn actions sit in the left rail (.d-leftmenu); everything else is one
+            ☰ Menu (keyboard shortcuts are listed there and on ?). MOBILE: icons live in .m-leftmenu and
             End turn/Leave stay in the top bar. */}
         {!mobile ? (
           <>
-            <span className="kbdhints" title="Keyboard shortcuts">
-              <span><kbd>W</kbd> skip</span>
-              <span><kbd>E</kbd> editor</span>
-              <span><kbd>S</kbd> subsurface</span>
-              <span><kbd>A</kbd> collection</span>
-              <span><kbd>C</kbd> cemetery</span>
-              <span><kbd>X</kbd> foe cem.</span>
-              <span><kbd>D</kbd> step bot</span>
-              <span><kbd>Q</kbd> symbols</span>
-              <span><kbd>F</kbd> faq</span>
-              <span><kbd>Z</kbd> subtypes <kbd>←</kbd><kbd>→</kbd></span>
-              <span><kbd>⌫</kbd> undo</span>
-              <span><kbd>⏎</kbd> confirm</span>
-              <span><kbd>+</kbd><kbd>−</kbd> zoom · <kbd>0</kbd> reset · <kbd>↑↓←→</kbd> pan</span>
-            </span>
             <span className="spacer" />
+            <button className="tb-help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setShortcutsOpen(true)}>?</button>
+            <button className={`tb-menu ${menuOpen ? 'open' : ''}`} data-menu-toggle aria-expanded={menuOpen} aria-haspopup="menu" title="Views, game tools, help and settings (M)" onClick={() => setMenuOpen((v) => !v)}>☰ Menu</button>
           </>
         ) : (
           <>
@@ -3411,55 +3405,13 @@ function GameInner({
         )}
       </header>
 
-      {/* DESKTOP: square icon+label action tiles down the left rail (mirrors the mobile menu). */}
+      {/* DESKTOP: a short rail with only what you use every turn (Undo, Chat, End turn). Every other
+          tool lives in the ☰ Menu in the top bar, so the screen shows what matters now. */}
       {!mobile && (
         <nav className="d-leftmenu">
-          <button className={`railbtn ${subView ? 'selected' : ''}`} title="Toggle subsurface view (S)" onClick={() => setSubView(!subView)}>
-            <span className="ri">⛏</span><span className="rl">Subsurface</span>
-          </button>
-          {!isSpectator && (
-            session.kind === 'online' && !session.editorAllowed ? (
-              <button className="railbtn" title="Editing the shared game state needs your opponent's permission (E)"
-                onClick={() => { session.requestEditor?.(); setEditorAsked(true) }}>
-                <span className="ri">✎</span><span className="rl">{editorAsked ? 'Asked…' : 'Editor 🔒'}</span>
-              </button>
-            ) : (
-              <button className={`railbtn ${showJudge ? 'selected' : ''}`} title="Editor (E)" onClick={() => setShowJudge(!showJudge)}>
-                <span className="ri">✎</span><span className="rl">Editor</span>
-              </button>
-            )
-          )}
-          <button className={`railbtn ${showSymbols ? 'selected' : ''}`} title="What do the symbols mean? (Q)" onClick={() => setShowSymbols((v) => !v)}>
-            <span className="ri">❔</span><span className="rl">Symbols</span>
-          </button>
-          <button className={`railbtn ${faqView ? 'selected' : ''}`} title="FAQ view — cards with official rulings glow gold; hover to read them (F)" onClick={toggleFaq}>
-            <span className="ri">📖</span><span className="rl">FAQ</span>
-          </button>
-          <button className={`railbtn ${stView ? 'selected' : ''}`} title="Subtype view — pick a subtype (Spellcasters, Evil, Beasts, Deserts…); its cards glow, all else dims. Z to toggle, ←/→ to cycle" onClick={toggleSubtype}>
-            <span className="ri">🏷</span><span className="rl">Subtypes</span>
-          </button>
-          {onSaveScenario && (
-            <button className={`railbtn ${scenOpen ? 'selected' : ''}`} data-save-scenario="1" title="Save this board as a reusable scenario" onClick={() => setScenOpen((v) => !v)}>
-              <span className="ri">💾</span><span className="rl">Scenario</span>
-            </button>
-          )}
-          {!isSpectator && session.onReportBug && (
-            <button className={`railbtn ${bugOpen ? 'selected' : ''}`} title="Report a bug — saves your message + this game's replay & board for the admins" onClick={() => { setBugState('idle'); setBugOpen(true) }}>
-              <span className="ri">🐛</span><span className="rl">Report bug</span>
-            </button>
-          )}
-          {!isSpectator && session.onFlagForReview && (
-            <button
-              className={`railbtn ${flagState === 'saved' ? 'selected' : ''}`}
-              title="Flag this moment for review — add a note about what went wrong (a bot misplay, a rules error). The game is saved to match-replays/review on this machine."
-              onClick={async () => {
-                const note = window.prompt('Flag this moment for review.\nWhat went wrong? (for example: "bot stole my minion and never attacked with it")')
-                if (note === null) return
-                try { await session.onFlagForReview!(note); setFlagState('saved') } catch { setFlagState('failed') }
-                window.setTimeout(() => setFlagState('idle'), 2500)
-              }}
-            >
-              <span className="ri">🚩</span><span className="rl">{flagState === 'saved' ? 'Flagged ✓' : flagState === 'failed' ? 'Not saved' : 'Flag'}</span>
+          {!isSpectator && view.phase !== 'over' && session.requestUndo && (
+            <button className="railbtn" title="Ask to roll back the last action (Backspace)" onClick={() => session.requestUndo!()}>
+              <span className="ri">↩</span><span className="rl">Undo</span>
             </button>
           )}
           {session.sendChat && (
@@ -3467,31 +3419,98 @@ function GameInner({
               <span className="ri">💬</span><span className="rl">Chat</span>
             </button>
           )}
+          {!isSpectator && view.interject?.player === me && (
+            <button className="railbtn selected" title="Resume their turn" onClick={() => send({ t: 'endInterject' })}>
+              <span className="ri">✅</span><span className="rl">Done</span>
+            </button>
+          )}
           {!isSpectator && view.phase !== 'over' && (
-            <>
-              {session.requestUndo && (
-                <button className="railbtn" title="Ask to roll back the last action (Backspace)" onClick={() => session.requestUndo!()}>
-                  <span className="ri">↩</span><span className="rl">Undo</span>
-                </button>
-              )}
-              {view.interject?.player === me && (
-                <button className="railbtn selected" title="Resume their turn" onClick={() => send({ t: 'endInterject' })}>
-                  <span className="ri">✅</span><span className="rl">Done</span>
-                </button>
-              )}
-              <button className="railbtn danger" title="Concede the game" onClick={() => setConfirmConcede(true)}>
-                <span className="ri">🏳</span><span className="rl">Concede</span>
-              </button>
-              <button className="railbtn railturn" title="End your turn" disabled={!myTurn && view.interject?.player !== me} onClick={tryEndTurn}>
-                <span className="ri">▶</span><span className="rl">End turn</span>
-              </button>
-            </>
+            <button className="railbtn railturn" title="End your turn" disabled={!myTurn && view.interject?.player !== me} onClick={tryEndTurn}>
+              <span className="ri">▶</span><span className="rl">End turn</span>
+            </button>
           )}
           {isSpectator && (
             <button className="railbtn" onClick={onLeave}><span className="ri">🚪</span><span className="rl">Leave</span></button>
           )}
         </nav>
       )}
+
+      {/* DESKTOP ☰ Menu: views, game tools and help, grouped, each with its keyboard shortcut */}
+      {!mobile && menuOpen && (
+        <>
+          <div className="gamemenu-backdrop" onClick={() => setMenuOpen(false)} />
+          <div className="gamemenu" role="menu" aria-label="Game menu" onClick={(e) => { if ((e.target as HTMLElement).closest('button')) setMenuOpen(false) }}>
+            <div className="gm-group">
+              <div className="gm-head">View</div>
+              <button role="menuitemcheckbox" aria-checked={subView} className={subView ? 'on' : ''} title="Toggle subsurface view (S)" onClick={() => setSubView(!subView)}>
+                <span className="gm-i">⛏</span><span className="gm-l">Subsurface</span><kbd>S</kbd>
+              </button>
+              <button role="menuitemcheckbox" aria-checked={showSymbols} className={showSymbols ? 'on' : ''} title="What do the symbols mean? (Q)" onClick={() => setShowSymbols((v) => !v)}>
+                <span className="gm-i">❔</span><span className="gm-l">Symbols</span><kbd>Q</kbd>
+              </button>
+              <button role="menuitemcheckbox" aria-checked={faqView} className={faqView ? 'on' : ''} title="FAQ view — cards with official rulings glow gold; hover to read them (F)" onClick={toggleFaq}>
+                <span className="gm-i">📖</span><span className="gm-l">FAQ rulings</span><kbd>F</kbd>
+              </button>
+              <button role="menuitemcheckbox" aria-checked={stView} className={stView ? 'on' : ''} title="Subtype view — pick a subtype (Spellcasters, Evil, Beasts, Deserts…); its cards glow, all else dims. Z to toggle, ←/→ to cycle" onClick={toggleSubtype}>
+                <span className="gm-i">🏷</span><span className="gm-l">Subtypes</span><kbd>Z</kbd>
+              </button>
+            </div>
+            <div className="gm-group">
+              <div className="gm-head">Game</div>
+              {!isSpectator && (
+                session.kind === 'online' && !session.editorAllowed ? (
+                  <button role="menuitem" title="Editing the shared game state needs your opponent's permission (E)" onClick={() => { session.requestEditor?.(); setEditorAsked(true) }}>
+                    <span className="gm-i">✎</span><span className="gm-l">{editorAsked ? 'Editor (asked…)' : 'Ask to use the Editor'}</span><kbd>E</kbd>
+                  </button>
+                ) : (
+                  <button role="menuitemcheckbox" aria-checked={showJudge} className={showJudge ? 'on' : ''} title="Editor (E)" onClick={() => setShowJudge(!showJudge)}>
+                    <span className="gm-i">✎</span><span className="gm-l">Editor</span><kbd>E</kbd>
+                  </button>
+                )
+              )}
+              {onSaveScenario && (
+                <button role="menuitem" data-save-scenario="1" title="Save this board as a reusable scenario" onClick={() => setScenOpen((v) => !v)}>
+                  <span className="gm-i">💾</span><span className="gm-l">Save board as scenario</span>
+                </button>
+              )}
+              {!isSpectator && session.onReportBug && (
+                <button role="menuitem" title="Report a bug — saves your message + this game's replay & board for the admins" onClick={() => { setBugState('idle'); setBugOpen(true) }}>
+                  <span className="gm-i">🐛</span><span className="gm-l">Report a bug</span>
+                </button>
+              )}
+              {!isSpectator && session.onFlagForReview && (
+                <button role="menuitem"
+                  title="Flag this moment for review — add a note about what went wrong (a bot misplay, a rules error). The game is saved to match-replays/review on this machine."
+                  onClick={async () => {
+                    const note = window.prompt('Flag this moment for review.\nWhat went wrong? (for example: "bot stole my minion and never attacked with it")')
+                    if (note === null) return
+                    try { await session.onFlagForReview!(note); setFlagState('saved') } catch { setFlagState('failed') }
+                    window.setTimeout(() => setFlagState('idle'), 2500)
+                  }}
+                >
+                  <span className="gm-i">🚩</span><span className="gm-l">{flagState === 'saved' ? 'Flagged ✓' : flagState === 'failed' ? 'Not saved' : 'Flag this moment'}</span>
+                </button>
+              )}
+              {!isSpectator && view.phase !== 'over' && (
+                <button role="menuitem" className="gm-danger" title="Concede the game" onClick={() => setConfirmConcede(true)}>
+                  <span className="gm-i">🏳</span><span className="gm-l">Concede</span>
+                </button>
+              )}
+            </div>
+            <div className="gm-group">
+              <div className="gm-head">Help</div>
+              <button role="menuitem" title="Keyboard shortcuts (?)" onClick={() => setShortcutsOpen(true)}>
+                <span className="gm-i">⌨</span><span className="gm-l">Keyboard shortcuts</span><kbd>?</kbd>
+              </button>
+              <button role="menuitem" title="Settings: table view, sound, playmat, the computer's pace…" onClick={() => setSettingsOpen(true)}>
+                <span className="gm-i">⚙</span><span className="gm-l">Settings</span>
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+      {shortcutsOpen && <ShortcutsSheet onClose={() => setShortcutsOpen(false)} />}
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
 
       {/* MOBILE: icon-only action menu down the left edge */}
       {mobile && !isSpectator && (
@@ -3988,6 +4007,8 @@ function GameInner({
                   return (
                     <div key={x} data-sq={`${x},${y}`} data-clickable={hl ? '1' : undefined} data-hl={hl ?? undefined} className={`square ${site ? (site.isRubble ? 'rubble' : 'sited') : 'void'} ${hl ?? ''} ${subGlow} ${portents.map((p) => `portent-p${p}`).join(' ')}`} onClick={() => clickSquare(x, y)}>
                       {showCoords && <span className="sqcoord" aria-hidden="true">{squareLabel(x, y)}</span>}
+                      {/* table view: the empty squares carry their number faintly, like the printed realm */}
+                      {tableView && !mobile && !site && !showCoords && <span className="sqnum" aria-hidden="true">{squareLabel(x, y)}</span>}
                       {/* direction-picker conveyor chevron: flows outward to the farthest reachable
                           site; the hovered direction's lane lights up (see the `belt` memo). */}
                       {belt.cells.has(`${x},${y}`) && (() => {
@@ -4677,6 +4698,7 @@ function GameInner({
                 const handDisabled = (lk && !lk.alive) || !!stolen
                 return (
                   <div key={cardId + i}
+                    style={{ ['--i' as any]: i, ['--n' as any]: myPlayer.hand.length }}
                     data-hand={cardId}
                     data-card={view.cards[cardId]?.name ?? '?'}
                     data-disabled={handDisabled ? '1' : undefined}
@@ -5602,6 +5624,44 @@ function auraWallBg(name: string): string {
 /** The game log with a search box. Empty box: the latest `tail` lines, as before. With a query: every
  *  line of the log the client holds that contains it (case-insensitive, matched against the text as
  *  displayed), each prefixed with its turn so an old line can be placed. Esc or ✕ clears. */
+/** An element's box in an ancestor's LAYOUT coordinates (summed offsetLeft/offsetTop), ignoring CSS
+ *  transforms — unlike getBoundingClientRect, it stays exact when the board is scaled or tilted in 3D. */
+export function layoutBox(el: HTMLElement, ancestor: HTMLElement): { left: number; top: number; width: number; height: number } {
+  let left = 0, top = 0
+  let cur: HTMLElement | null = el
+  while (cur && cur !== ancestor) {
+    left += cur.offsetLeft; top += cur.offsetTop
+    const parent: HTMLElement | null = cur.offsetParent as HTMLElement | null
+    // offsetParent can skip the ancestor (it isn't positioned): measure the rest against it directly
+    if (!parent || !ancestor.contains(parent)) {
+      if (parent !== ancestor && ancestor.contains(cur)) { left -= ancestor.offsetLeft; top -= ancestor.offsetTop }
+      break
+    }
+    cur = parent
+  }
+  return { left, top, width: el.offsetWidth, height: el.offsetHeight }
+}
+
+/** Every keyboard shortcut, in one place (opened from the ☰ Menu or with ?). */
+const SHORTCUTS: [string, string][] = [
+  ['Enter', 'Confirm the current choice'], ['Backspace', 'Undo (asks your opponent online)'], ['W', 'Dismiss the front card pop-up'],
+  ['Esc', 'Decline an optional choice, or close the menu'], ['D', "Step through the computer's turn"],
+  ['A', 'Your collection'], ['C', 'Your cemetery'], ['X', "Opponent's cemetery"],
+  ['S', 'Subsurface view'], ['Q', 'What the symbols mean'], ['F', 'FAQ rulings view'], ['Z', 'Subtype view (←/→ to cycle)'],
+  ['E', 'Editor'], ['M', 'Menu'], ['?', 'This list'], ['+ / −', 'Zoom the board'], ['0', 'Reset zoom'], ['↑ ↓ ← →', 'Pan a zoomed board'],
+]
+function ShortcutsSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="modal shortcuts-sheet" role="dialog" aria-label="Keyboard shortcuts">
+      <h3>Keyboard shortcuts</h3>
+      <dl>
+        {SHORTCUTS.map(([k, what]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}
+      </dl>
+      <button data-confirm onClick={onClose}>Close</button>
+    </div>
+  )
+}
+
 function GameLog({ log, tail, onPick }: { log: { turn: number; msg: string }[]; tail: number; onPick: (name: string) => void }) {
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
@@ -6237,7 +6297,14 @@ function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunn
       onClick={() => onInfo?.()} style={onInfo ? { cursor: 'pointer' } : undefined}
       title="Click for thresholds, cemetery, banished & collection">
       {active && <span className="activedot" title="It's this player's turn">▶</span>}
-      <b>{p.name}</b>
+      {/* table view: the avatar's portrait in a medallion with its life on a badge (hidden on the flat board) */}
+      {avatar && (
+        <span className="medallion" aria-hidden="true">
+          <CardImg name={avatar.name} className="medimg" />
+          <span className="medlife">{avatar.life ?? '-'}</span>
+        </span>
+      )}
+      <b className="barname">{p.name}</b>
       {clockMs != null && (
         <span
           className={`clock ${clockRunning ? 'running' : ''} ${clockMs <= 10000 ? 'low' : ''} ${!isMe && onAddTime ? 'giftable' : ''}`}
@@ -6247,7 +6314,7 @@ function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunn
           ⏱ {fmtClock(clockMs)}
         </span>
       )}
-      <span title="Life">❤ {avatar?.life ?? '-'}</span>
+      <span className="bar-life" title="Life">❤ {avatar?.life ?? '-'}</span>
       <span title="Mana">◆ {p.mana}</span>
       {hasThresh && (
         <span className="barthresh" title="Elemental thresholds (from controlled sites)">
@@ -6265,6 +6332,14 @@ function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunn
       ) : (
         <span className="deckcount" title={`Hand: ${p.handCounts.spells} spells, ${p.handCounts.sites} sites`}>
           hand: {p.handCounts.spells}<CardBack kind="spell" className="backicon" /> {p.handCounts.sites}<CardBack kind="site" className="backicon" />
+        </span>
+      )}
+      {/* table view: the opponent's hand as the card backs you'd see across a real table */}
+      {!isMe && (
+        <span className="handbacks" aria-hidden="true">
+          {Array.from({ length: Math.min(12, p.handCounts.spells + p.handCounts.sites) }, (_, i) => (
+            <CardBack key={i} kind={(p.handCounts as any).mixed || i < p.handCounts.spells ? 'spell' : 'site'} className="handback" />
+          ))}
         </span>
       )}
       {lift && (
