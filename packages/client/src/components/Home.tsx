@@ -80,6 +80,7 @@ export default function Home({
   onTutorial,
   onPuzzles,
   onWatchReplay,
+  onMetaLab,
   isAdmin,
   onOpenBugs,
   initialRoomCode,
@@ -98,6 +99,8 @@ export default function Home({
   onTutorial: () => void
   onPuzzles: () => void
   onWatchReplay: () => void
+  /** the Meta Lab tab: tournament metagame analysis and event preparation */
+  onMetaLab: () => void
   isAdmin?: boolean
   onOpenBugs?: () => void
   initialRoomCode?: string | null
@@ -476,6 +479,7 @@ export default function Home({
         <button onClick={onCollection}>🎴 Collection & packs</button>
         <button onClick={onScenarios}>🎬 Scenarios</button>
         <button onClick={onWatchReplay}>▶ Watch a replay</button>
+        <button onClick={onMetaLab}>📊 Meta Lab</button>
         <button onClick={() => setShowSettings(true)}>⚙ Settings</button>
         {achvGot > 0 && (
           <button onClick={() => setShowAchv(true)}>🏆 Achievements {achvGot}/{achvTotal}</button>

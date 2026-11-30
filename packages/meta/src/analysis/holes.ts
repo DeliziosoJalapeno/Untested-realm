@@ -36,6 +36,9 @@ export interface Hole {
 /** How many answer copies count as "prepared" for each axis. */
 const PREPARED: Record<ThreatRole, number> = { artifact: 2, aura: 2, airborne: 6, evasive: 3, swarm: 3, big: 3, graveyard: 1, burn: 3 }
 
+/** "fewer than 3 answers", or "no answers" where one is enough */
+const short = (t: ThreatRole) => (PREPARED[t] <= 1 ? 'no answers' : `fewer than ${PREPARED[t]} answers`)
+
 export interface AxisReport {
   threat: ThreatRole
   label: string
@@ -122,7 +125,7 @@ export function findHoles(snap: MetaSnapshot, axes: AxisReport[], trends: CardTr
       holes.push({
         kind: 'soft-axis', severity: Math.min(1, exposed * 2.6),
         title: `The field is soft to ${ax.label.toLowerCase()}`,
-        detail: `${pct(ax.threatShare)}% of the projected field presents ${ax.label.toLowerCase()}, but ${pct(ax.unprepared)}% of it carries fewer than ${PREPARED[ax.threat]} answers (${round(ax.answersPerDeck)} per deck on average). Decks built around this threat should overperform; any deck that packs the answers picks up free percentage points.`,
+        detail: `${pct(ax.threatShare)}% of the projected field presents ${ax.label.toLowerCase()}, but ${pct(ax.unprepared)}% of it carries ${short(ax.threat)} (${round(ax.answersPerDeck)} per deck on average). Decks built around this threat should overperform; any deck that packs the answers picks up free percentage points.`,
         evidence: ax.presenters.map((p) => `${p.name}: ${pct(p.rate)}% of lists present it (${pct(p.share)}% of field)`),
         cards: bestCardsForRoles(ax.answers, trends),
         archetypes: ax.presenters.map((p) => p.name),
@@ -131,7 +134,7 @@ export function findHoles(snap: MetaSnapshot, axes: AxisReport[], trends: CardTr
       holes.push({
         kind: 'open-lane', severity: Math.min(1, (1 - ax.threatShare) * ax.unprepared * 0.8),
         title: `Open lane: ${ax.label.toLowerCase()}`,
-        detail: `Only ${pct(ax.threatShare)}% of the projected field leans on ${ax.label.toLowerCase()}, and ${pct(ax.unprepared)}% of the field has fewer than ${PREPARED[ax.threat]} answers to it. A plan built on it attacks an axis nobody is preparing for.`,
+        detail: `Only ${pct(ax.threatShare)}% of the projected field leans on ${ax.label.toLowerCase()}, and ${pct(ax.unprepared)}% of the field has ${short(ax.threat)} to it. A plan built on it attacks an axis nobody is preparing for.`,
         evidence: [`average answers per deck: ${round(ax.answersPerDeck)}`],
         cards: bestCardsForRoles([ax.threat], trends),
       })

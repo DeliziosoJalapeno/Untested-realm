@@ -5,7 +5,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-export const CACHE_DIR = resolve(import.meta.dirname, '../../../../.cache/meta')
+// META_CACHE_DIR moves it (the hosted server runs as a user that can't write inside the app folder).
+// Read on each use, so a host can set it after this module has loaded.
+export const cacheDir = (): string => process.env.META_CACHE_DIR || resolve(import.meta.dirname, '../../../../.cache/meta')
 const UA = 'UntestedRealm-MetaLab/0.1 (+https://github.com/BarelyCoded/Untested-realm; metagame research)'
 
 export interface FetchOptions {
@@ -25,7 +27,7 @@ export function setOffline(v: boolean) { offline = v }
 function cachePath(url: string): string {
   const h = createHash('sha1').update(url).digest('hex').slice(0, 20)
   const host = new URL(url).hostname
-  return join(CACHE_DIR, host, h + '.txt')
+  return join(cacheDir(), host, h + '.txt')
 }
 
 export class HttpError extends Error {
@@ -53,8 +55,7 @@ export async function fetchText(url: string, opts: FetchOptions = {}): Promise<s
     }
     if (!res.ok) throw new HttpError(res.status, url)
     const body = await res.text()
-    mkdirSync(join(CACHE_DIR, host), { recursive: true })
-    writeFileSync(file, body)
+    try { mkdirSync(join(cacheDir(), host), { recursive: true }); writeFileSync(file, body) } catch { /* cache is an optimisation: a read-only disk just means refetching */ }
     return body
   }
 }

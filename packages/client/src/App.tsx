@@ -47,6 +47,7 @@ import SealedDeckbuild from './components/SealedDeckbuild'
 import Game from './components/Game'
 import ReplayViewer from './components/ReplayViewer'
 import ReplaysPage from './components/ReplaysPage'
+import MetaLabPage from './components/MetaLabPage'
 import BugsAdminPage from './components/BugsAdminPage'
 import { startReplay, type ReplayRecord } from './replay'
 import { emptyUndoHistory, popUndo, pushUndo, type UndoHistory } from './undoHistory'
@@ -257,7 +258,8 @@ export interface SoloSealedCfg { edition: string; numPacks: number; difficulty: 
 export const SOLO_SEALED_KEY = 'sealed-solo:last'
 
 export default function App() {
-  const [page, setPage] = useState<'home' | 'decks' | 'game' | 'collection' | 'scenarios' | 'replays' | 'replay' | 'bugs' | 'tutorial' | 'puzzles' | 'sealed-solo'>('home')
+  // /meta opens the Meta Lab directly, so a team can keep it in its own browser tab
+  const [page, setPage] = useState<'home' | 'decks' | 'game' | 'collection' | 'scenarios' | 'replays' | 'replay' | 'bugs' | 'tutorial' | 'puzzles' | 'sealed-solo' | 'meta'>(() => (/^\/meta\/?$/.test(location.pathname) ? 'meta' : 'home'))
   const [replayData, setReplayData] = useState<ReplayRecord | null>(null)
   // where the full-screen replay viewer returns on leave — the replay list, or the admin bugs panel
   const [replayReturn, setReplayReturn] = useState<'replays' | 'bugs'>('replays')
@@ -1680,10 +1682,14 @@ export default function App() {
           onTutorial={() => setPage('tutorial')}
           onPuzzles={() => setPage('puzzles')}
           onWatchReplay={() => setPage('replays')}
+          onMetaLab={() => { history.replaceState(null, '', '/meta'); setPage('meta') }}
           isAdmin={auth.isAdminUser()}
           onOpenBugs={() => setPage('bugs')}
           initialRoomCode={pendingJoin}
         />
+      )}
+      {page === 'meta' && (
+        <MetaLabPage decks={loadDecks()} onBack={() => { history.replaceState(null, '', '/'); setPage('home') }} />
       )}
       {page === 'replays' && (
         <ReplaysPage

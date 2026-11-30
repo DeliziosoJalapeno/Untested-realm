@@ -16,6 +16,27 @@ npm run test:meta
 A GitHub Actions workflow (`.github/workflows/meta-sync.yml`) runs `sync` + `report` daily and commits the
 store and the report to the `meta-data` branch (never `main`, so the game doesn't redeploy).
 
+## In Realmforge
+
+Meta Lab is also a tab of the site: **📊 Meta Lab** on the home screen, or directly at `/meta` (sub-tabs
+`/meta#matchups`, `#cards`, `#prep`, `#events`), so a team can keep it open in its own browser tab. The game
+server hosts it (`packages/server/src/metaLab.ts`, using `MetaService` from `src/service.ts`):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/meta/report` | The full report as JSON (gzip, ETag). Rebuilt daily and after each refresh. |
+| `GET /api/meta/status` | When the data was last refreshed, and whether a refresh is running. |
+| `POST /api/meta/evaluate` | `{ deck }`: that deck priced against the projected field, with its testing plan and the threats it lacks answers for. Prep uses it for your saved decks. |
+| `POST /api/meta/refresh` | Admins only: pull new results now. |
+
+The server starts from the committed snapshot (`data/store.json`). When the newest sync is more than 20
+hours old, the next visit starts a background refresh from sorcerycard.io. A host that sleeps when idle
+(Render's free plan) never fires timers, but it does wake for the first visitor. Settings:
+`META_LAB_SYNC=on|off` (default on in production), `META_LAB_STORE` (where refreshed data is kept
+between restarts; default is next to `SORCERY_DB`), and `META_CACHE_DIR` (the HTTP cache; default is the
+OS temp folder). Engine self-play and manual imports stay CLI jobs. Commit the store after running them and
+the site picks them up on its next deploy.
+
 ## Sources
 
 | Source | What it gives | How |

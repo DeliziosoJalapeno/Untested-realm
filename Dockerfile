@@ -10,6 +10,7 @@ COPY package.json package-lock.json ./
 COPY packages/shared/package.json packages/shared/package.json
 COPY packages/client/package.json packages/client/package.json
 COPY packages/server/package.json packages/server/package.json
+COPY packages/meta/package.json packages/meta/package.json
 RUN npm ci
 
 COPY . .

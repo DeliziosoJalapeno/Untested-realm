@@ -14,8 +14,7 @@ import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { loadConfig, today } from './config'
 import { loadStore, saveStore, upsert, zeroStats, DEFAULT_STORE } from './store'
-import { syncSorcerycard, SOURCE as SC } from './sources/sorcerycard'
-import { syncArticles } from './sources/articles'
+import { syncStore } from './sync'
 import { importFile } from './sources/manual'
 import { fetchDeckLink } from './sources/decklinks'
 import { setOffline } from './util/http'
@@ -39,25 +38,11 @@ async function sync() {
   if (flag('offline')) setOffline(true)
   const cfg = loadConfig()
   const store = loadStore(storePath)
-  const sources = (opt('source', 'sorcerycard,articles') ?? '').split(',')
-  const stats = zeroStats()
-  const now = new Date().toISOString()
-  if (sources.includes('sorcerycard')) {
-    log('sorcerycard.io tournaments…')
-    const known = new Set(Object.values(store.events).filter((e) => e.source === SC).map((e) => e.id))
-    const r = await syncSorcerycard({ maxPages: Number(opt('pages', '12')), since: opt('since'), refresh: flag('refresh'), knownEventIds: known, tierRules: cfg.tierRules, log,
-      onPage: (page) => { upsert(store, page, stats); saveStore(store, storePath) } })
-    store.sources[SC] = { ...store.sources[SC], lastSync: now, note: `${r.events.length} events / ${r.entries.length} decks this run` }
-    for (const e of r.errors) console.warn('  ! ' + e)
-  }
-  if (sources.includes('articles')) {
-    log('articles…')
-    const r = await syncArticles(cfg.articles ?? {}, { since: opt('since'), known: new Set(Object.keys(store.articles)), log })
-    upsert(store, { articles: r.articles }, stats)
-    store.sources.articles = { lastSync: now, note: `${r.articles.length} new this run` }
-    for (const e of r.errors) console.warn('  ! ' + e)
-  }
-  saveStore(store, storePath)
+  const sources = (opt('source', 'sorcerycard,articles') ?? '').split(',') as ('sorcerycard' | 'articles')[]
+  const stats = await syncStore(store, cfg, {
+    sources, pages: Number(opt('pages', '12')), since: opt('since'), refresh: flag('refresh'), log,
+    warn: (m) => console.warn('  ! ' + m), save: (st) => saveStore(st, storePath),
+  })
   log(`+${stats.events} events, +${stats.entries} decks, +${stats.articles} articles → ${storePath}`)
 }
 

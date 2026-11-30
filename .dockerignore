@@ -29,3 +29,6 @@ docker-compose.yml
 docker-compose.direct.yml
 profile-out
 _form.html
+# Meta Lab: the local HTTP cache and generated reports (the server builds its own)
+.cache
+packages/meta/out

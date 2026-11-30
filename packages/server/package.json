@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sorcery/meta": "*",
     "@sorcery/shared": "*",
     "ws": "^8.18.0"
   },

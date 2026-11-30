@@ -8,6 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { saveLocalReplay, isLoopback, buildRecord, localArchiveOn } from './localReplays'
 import { hostedArchiveOn, saveHostedReplay, archiveAllowed, hostedArchiveStatus, explain } from './gameArchive'
 import { startPsoFetch, psoFetchOn, psoFetchStatus } from './psoFetch'
+import { handleMetaApi } from './metaLab'
 import { askClaude, claudeAccess, claudeEnabled, claudeModel, parseRequest, throttled, parseReviewRequest, reviewGame } from './claudeBot'
 import { users, sessions, decks as deckStore, collections as collectionStore, scenarios as scenarioStore, replays as replayStore, achievements as achievementStore, bugs as bugStore, type UserRow } from './db'
 import {
@@ -1370,6 +1371,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
   const method = req.method ?? 'GET'
   if (method === 'OPTIONS') { sendJson(res, 204, {}); return }
   try {
+    // --- the Meta Lab tab (metaLab.ts): public reads, deck pricing; refresh is admin-only ---
+    if (await handleMetaApi(req, res, path, () => !!userFromReq(req)?.is_admin)) return
     // --- the Claude opponent: one constrained call to the Anthropic API per bot decision ---
     if (path === '/api/claude-bot') {
       const allowed = claudeMayCall(req)

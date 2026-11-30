@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Meta Lab: tournament + article aggregation and metagame analysis for Sorcery: Contested Realm",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

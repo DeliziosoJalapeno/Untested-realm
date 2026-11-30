@@ -40,6 +40,10 @@ services:
       # does not redeploy the site). Without it, games are not kept. See packages/server/src/gameArchive.ts.
       - key: GAME_ARCHIVE_TOKEN
         sync: false
+      # Meta Lab (/meta): pulls new tournament results from sorcerycard.io when its data is a day old.
+      # Set to "off" to serve only the snapshot committed in packages/meta/data/store.json.
+      - key: META_LAB_SYNC
+        value: "on"
     # disk:
     #   name: realmforge-data
     #   mountPath: /data
