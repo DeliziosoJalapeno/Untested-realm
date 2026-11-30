@@ -10,7 +10,8 @@ import { hostedArchiveOn, saveHostedReplay, archiveAllowed, hostedArchiveStatus,
 import { startPsoFetch, psoFetchOn, psoFetchStatus } from './psoFetch'
 import { handleMetaApi } from './metaLab'
 import { askClaude, claudeAccess, claudeEnabled, claudeModel, parseRequest, throttled, parseReviewRequest, reviewGame } from './claudeBot'
-import { users, sessions, decks as deckStore, collections as collectionStore, scenarios as scenarioStore, replays as replayStore, achievements as achievementStore, bugs as bugStore, type UserRow } from './db'
+import { users, sessions, decks as deckStore, collections as collectionStore, scenarios as scenarioStore, replays as replayStore, achievements as achievementStore, bugs as bugStore, testingLogs as testingLogStore, type UserRow } from './db'
+import { mergeLogs, sanitizeLog } from './testingLog'
 import {
   hashPassword, verifyPassword, newSessionToken, newAdminToken, adminTokenExpiry, sha256,
   validateUsername, validatePassword, rateAllow, rateReset, SESSION_TTL_MS,
@@ -1745,6 +1746,17 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, path: string
       const body = await readJsonBody(req)
       collectionStore.set(user.id, sanitizeCollection(body.collection))
       return sendJson(res, 200, { ok: true })
+    }
+
+    // --- the Meta Lab testing log (testingLog.ts): GET reads it; PUT merges the client's copy in and
+    // returns the merged log, so every device ends up with the union of what was logged ---
+    if (path === '/api/testing-log' && method === 'GET')
+      return sendJson(res, 200, { log: sanitizeLog(testingLogStore.get(user.id)) })
+    if (path === '/api/testing-log' && method === 'PUT') {
+      const body = await readJsonBody(req, 2 * 1024 * 1024)
+      const merged = mergeLogs(sanitizeLog(testingLogStore.get(user.id)), sanitizeLog(body.log))
+      testingLogStore.set(user.id, merged)
+      return sendJson(res, 200, { log: merged })
     }
 
     if (path === '/api/achievements' && method === 'GET')

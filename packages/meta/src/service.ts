@@ -166,6 +166,11 @@ export class MetaService {
     return true
   }
 
+  /** Name each deck's archetype the way the report does ("Fire Necromancer"). Cheap: no report rebuild. */
+  classify(decks: DeckList[]): { archetype: string; elements: string[] }[] {
+    return decks.map((d) => { const c = classifyDeck(d); return { archetype: c.name, elements: c.elements } })
+  }
+
   /** Price one deck against the projected field: its archetype, expected win rate, testing plan and
    *  the threats it is short of answers for. */
   evaluate(deck: DeckList) {

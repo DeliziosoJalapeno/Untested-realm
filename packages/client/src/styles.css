@@ -3039,3 +3039,24 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 @media (max-width: 760px) { .ml-two { grid-template-columns: minmax(0, 1fr); } .ml-holes { grid-template-columns: minmax(0, 1fr); } }
 .ml-warn { background: rgba(255, 207, 86, 0.08); border: 1px solid #8a7330; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
 .ml-warn p { margin: 4px 0; font-size: 13px; line-height: 1.45; color: #f4e3b2; }
+.ml-phases { margin: 8px 0 14px; padding-left: 20px; font-size: 13px; line-height: 1.5; display: grid; gap: 4px; max-width: 95ch; }
+.ml-focus { display: grid; gap: 14px; }
+.ml-focuscard { border: 1px solid #303752; border-radius: 8px; padding: 12px; display: grid; gap: 8px; background: #161a26; min-width: 0; }
+.ml-focuscard.primary { border-color: #3f6b52; }
+.ml-focuscard header { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.ml-statline { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ml-progress { height: 6px; background: #262c42; border-radius: 3px; overflow: hidden; }
+.ml-progress > span { display: block; height: 100%; background: #7fd89a; }
+.ml-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; align-items: end; }
+.ml-form label { display: grid; gap: 4px; font-size: 12px; color: #9aa0b5; margin: 0; }
+.ml-form .wide { grid-column: 1 / -1; }
+.ml-form input, .ml-form select, .ml-form textarea { width: 100%; font: inherit; font-size: 13px; color: #e8e6df; }
+.ml-seg { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 2px; }
+.ml-seg legend { font-size: 12px; color: #9aa0b5; padding: 0; margin-bottom: 4px; }
+.ml-seg button.selected { outline: none; background: #3b4670; border-color: #ffd257; }
+.ml-check { display: flex; gap: 8px; align-items: center; font-size: 12px; color: #9aa0b5; margin-top: 10px; }
+.ml-recmx td { font-weight: 600; line-height: 1.3; }
+.ml-recmx td small { font-weight: 400; color: #9aa0b5; }
+.ml-recmx td.mirror small { color: #6f7695; }
+.ml-notes { max-width: 260px; font-size: 12px; color: #c9cbd6; }
+.ml-csv { width: 100%; margin-top: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }

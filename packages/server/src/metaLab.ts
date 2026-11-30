@@ -4,6 +4,7 @@
 //   GET  /api/meta/report    the full report (projected field, holes, matchups, cards, prep), cached JSON
 //   GET  /api/meta/status    when the data was last refreshed and whether a refresh is running
 //   POST /api/meta/evaluate  { deck } → that deck priced against the projected field
+//   POST /api/meta/classify  { decks } → each deck's archetype name (the testing log groups games by it)
 //   POST /api/meta/refresh   admin only: refresh from the online sources now
 //
 // Data starts from the snapshot committed in packages/meta/data/store.json. When it is more than a day
@@ -53,6 +54,14 @@ function readBody(req: IncomingMessage): Promise<string> {
   })
 }
 
+/** A deck from a request, reduced to what the analysis reads, with sane bounds; null if malformed. */
+function cleanDeck(d: unknown): { name: string; avatar: string; spellbook: Record<string, number>; atlas: Record<string, number> } | null {
+  const o = d as { name?: unknown; avatar?: unknown; spellbook?: unknown; atlas?: unknown } | null
+  if (!o || typeof o.avatar !== 'string' || !o.spellbook || typeof o.spellbook !== 'object' || !o.atlas || typeof o.atlas !== 'object') return null
+  const counts = (x: object) => Object.fromEntries(Object.entries(x).filter(([k, v]) => k.length < 80 && Number.isInteger(v) && v > 0 && v < 100).slice(0, 200)) as Record<string, number>
+  return { name: String(o.name ?? 'Your deck').slice(0, 80), avatar: o.avatar.slice(0, 80), spellbook: counts(o.spellbook), atlas: counts(o.atlas) }
+}
+
 /** Handles /api/meta/*; returns false for any other path. `isAdmin` is only consulted for /refresh. */
 export async function handleMetaApi(req: IncomingMessage, res: ServerResponse, path: string, isAdmin: () => boolean): Promise<boolean> {
   if (!path.startsWith('/api/meta/')) return false
@@ -67,15 +76,27 @@ export async function handleMetaApi(req: IncomingMessage, res: ServerResponse, p
     send(req, res, 200, JSON.stringify(meta().status()))
     return true
   }
+  if (path === '/api/meta/classify' && method === 'POST') {
+    try {
+      const { decks } = JSON.parse(await readBody(req)) as { decks?: unknown[] }
+      if (!Array.isArray(decks) || decks.length > 20) { send(req, res, 400, JSON.stringify({ error: 'Send { decks } (up to 20).' })); return true }
+      const clean = decks.map((d) => cleanDeck(d)).filter((d): d is NonNullable<ReturnType<typeof cleanDeck>> => !!d)
+      if (clean.length !== decks.length) { send(req, res, 400, JSON.stringify({ error: 'Each deck needs an avatar, spellbook and atlas.' })); return true }
+      send(req, res, 200, JSON.stringify({ archetypes: meta().classify(clean) }))
+    } catch (e) {
+      const msg = (e as Error)?.message ?? 'Bad request'
+      send(req, res, msg === 'Payload too large' ? 413 : 400, JSON.stringify({ error: msg }))
+    }
+    return true
+  }
   if (path === '/api/meta/evaluate' && method === 'POST') {
     try {
-      const { deck } = JSON.parse(await readBody(req)) as { deck?: { name?: string; avatar?: string; spellbook?: Record<string, number>; atlas?: Record<string, number> } }
-      if (!deck || typeof deck.avatar !== 'string' || typeof deck.spellbook !== 'object' || typeof deck.atlas !== 'object') {
+      const deck = cleanDeck((JSON.parse(await readBody(req)) as { deck?: unknown }).deck)
+      if (!deck) {
         send(req, res, 400, JSON.stringify({ error: 'Send { deck } with an avatar, spellbook and atlas.' }))
         return true
       }
-      const clean = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof k === 'string' && k.length < 80 && Number.isInteger(v) && v > 0 && v < 100).slice(0, 200))
-      const result = meta().evaluate({ name: String(deck.name ?? 'Your deck').slice(0, 80), avatar: deck.avatar.slice(0, 80), spellbook: clean(deck.spellbook), atlas: clean(deck.atlas) })
+      const result = meta().evaluate(deck)
       send(req, res, 200, JSON.stringify(result))
     } catch (e) {
       const msg = (e as Error)?.message ?? 'Bad request'

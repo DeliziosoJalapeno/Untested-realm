@@ -48,6 +48,7 @@ import Game from './components/Game'
 import ReplayViewer from './components/ReplayViewer'
 import ReplaysPage from './components/ReplaysPage'
 import MetaLabPage from './components/MetaLabPage'
+import { autoLogBotGame } from './testingLog'
 import BugsAdminPage from './components/BugsAdminPage'
 import { startReplay, type ReplayRecord } from './replay'
 import { emptyUndoHistory, popUndo, pushUndo, type UndoHistory } from './undoHistory'
@@ -849,6 +850,11 @@ export default function App() {
     // otherwise games silently go missing (a token without write access did exactly that).
     void archiveLocalGame().catch((e) => { const m = String((e as Error)?.message ?? ''); if (/^The game was not saved/.test(m)) setArchiveNote(m) })
     void afterGame(local)
+    // Meta Lab testing log: a constructed game against the computer (not sealed practice) is a test game
+    const rec = recordingRef.current
+    if (rec.mode === 'bot' && !sealedReturnRef.current) {
+      void autoLogBotGame(rec.decks[0], rec.decks[1], (local.winner ?? null) as 0 | 1 | null, rec.firstPlayer as 0 | 1, archiveDifficultyRef.current ?? undefined).catch(() => { /* best-effort */ })
+    }
   }
   /** A finished game against the computer: build the engine report from the replay, ask Claude for a
    *  written review where that is available, and save the game again with both. The game was already

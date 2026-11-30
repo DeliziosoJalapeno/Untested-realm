@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { DeckList } from '@sorcery/shared'
 import { featuredDecks } from '@sorcery/shared'
 import * as auth from '../auth'
+import TestingLogTab from './TestingLogTab'
 import {
   evaluateDeck, fetchMetaReport, fetchMetaStatus, refreshMeta,
   type MetaEvaluation, type MetaHole, type MetaReport, type MetaStatus, type MetaTesting,
@@ -11,12 +12,13 @@ import {
  *  at /api/meta). Its own page of Realmforge, reachable from Home and directly at /meta so a team can
  *  keep it open in a separate browser tab. Sub-tabs live in the hash (/meta#matchups). */
 
-type Tab = 'overview' | 'matchups' | 'cards' | 'prep' | 'events'
+type Tab = 'overview' | 'matchups' | 'cards' | 'prep' | 'testing' | 'events'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'matchups', label: 'Matchups' },
   { id: 'cards', label: 'Cards' },
   { id: 'prep', label: 'Prep' },
+  { id: 'testing', label: 'Testing' },
   { id: 'events', label: 'Events & sources' },
 ]
 
@@ -46,6 +48,11 @@ export default function MetaLabPage({ onBack, decks }: { onBack: () => void; dec
   const [report, setReport] = useState<MetaReport | null>(null)
   const [status, setStatus] = useState<MetaStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // the decks you can test or price: your own, then Realmforge's featured lists
+  const options = useMemo(() => [
+    ...decks.map((d, i) => ({ id: `mine-${i}`, label: d.name, group: 'Your decks', deck: d })),
+    ...featuredDecks.map((d, i) => ({ id: `feat-${i}`, label: d.name, group: 'Featured decks', deck: d })),
+  ], [decks])
   const [tab, setTab] = useState<Tab>(() => (TABS.some((t) => '#' + t.id === location.hash) ? (location.hash.slice(1) as Tab) : 'overview'))
 
   async function load() {
@@ -98,7 +105,8 @@ export default function MetaLabPage({ onBack, decks }: { onBack: () => void; dec
           {tab === 'overview' && <Overview r={report} />}
           {tab === 'matchups' && <Matchups r={report} />}
           {tab === 'cards' && <Cards r={report} />}
-          {tab === 'prep' && <Prep r={report} decks={decks} />}
+          {tab === 'prep' && <Prep r={report} options={options} />}
+          {tab === 'testing' && <TestingLogTab r={report} options={options} />}
           {tab === 'events' && <Events r={report} status={status} />}
         </>
       )}
@@ -340,11 +348,7 @@ function TestingTable({ rows }: { rows: MetaTesting[] }) {
   )
 }
 
-function Prep({ r, decks }: { r: MetaReport; decks: DeckList[] }) {
-  const options = useMemo(() => [
-    ...decks.map((d, i) => ({ id: `mine-${i}`, label: d.name, group: 'Your decks', deck: d })),
-    ...featuredDecks.map((d, i) => ({ id: `feat-${i}`, label: d.name, group: 'Featured decks', deck: d })),
-  ], [decks])
+function Prep({ r, options }: { r: MetaReport; options: { id: string; label: string; group: string; deck: DeckList }[] }) {
   const [pick, setPick] = useState(options[0]?.id ?? '')
   const [result, setResult] = useState<MetaEvaluation | null>(null)
   const [busy, setBusy] = useState(false)

@@ -62,6 +62,12 @@ db.exec(`
     data       TEXT NOT NULL,
     updated_at INTEGER NOT NULL
   );
+  -- Meta Lab testing log: { games: TestGame[] } (see testingLog.ts), merged by game id across devices
+  CREATE TABLE IF NOT EXISTS testing_logs (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    data       TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
   -- secret achievements: { unlocked: { <id>: <first-earned epoch ms> } }
   CREATE TABLE IF NOT EXISTS achievements (
     user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -131,6 +137,10 @@ const q = {
   getCollection: db.prepare('SELECT data FROM collections WHERE user_id = ?'),
   setCollection: db.prepare(`
     INSERT INTO collections (user_id, data, updated_at) VALUES (?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
+  getTestingLog: db.prepare('SELECT data FROM testing_logs WHERE user_id = ?'),
+  setTestingLog: db.prepare(`
+    INSERT INTO testing_logs (user_id, data, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
   getAchievements: db.prepare('SELECT data FROM achievements WHERE user_id = ?'),
   setAchievements: db.prepare(`
@@ -262,6 +272,15 @@ export const collections = {
     return r ? JSON.parse(r.data) : null
   },
   set: (userId: number, data: unknown) => q.setCollection.run(userId, JSON.stringify(data), Date.now()),
+}
+
+export const testingLogs = {
+  get: (userId: number): unknown | null => {
+    const r = q.getTestingLog.get(userId) as { data: string } | undefined
+    if (!r) return null
+    try { return JSON.parse(r.data) } catch { return null }
+  },
+  set: (userId: number, data: unknown) => q.setTestingLog.run(userId, JSON.stringify(data), Date.now()),
 }
 
 export const achievements = {

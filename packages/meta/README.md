@@ -28,6 +28,22 @@ server hosts it (`packages/server/src/metaLab.ts`, using `MetaService` from `src
 | `GET /api/meta/status` | When the data was last refreshed, and whether a refresh is running. |
 | `POST /api/meta/evaluate` | `{ deck }`: that deck priced against the projected field, with its testing plan and the threats it lacks answers for. Prep uses it for your saved decks. |
 | `POST /api/meta/refresh` | Admins only: pull new results now. |
+| `POST /api/meta/classify` | `{ decks }`: each deck's archetype name. The testing log groups games by it. |
+| `GET/PUT /api/testing-log` | Signed in: your testing log. PUT merges your device's copy in (union by game id, newest edit wins, deletions kept) and returns the merged log. |
+
+**Testing tab** (`/meta#testing`). This is your preparation plan and the log of what you've tested with and
+against:
+- **Focus decks:** a primary, a secondary and an experiment. A suggested set is offered.
+- **The plan:** learn the lists, gauntlet the primary against Meta Lab's testing priorities, screen the
+  others, then decide. Each deck shows game targets, progress, and a park/keep gate for the experiment.
+- **Logging:** a form for paper, online, PSO or other games. Constructed games against the computer in
+  Realmforge are logged automatically (this can be turned off; sealed practice and lessons are skipped).
+- **Results:** a with × against record matrix and a by-deck table with 95% ranges. Each matchup's
+  "blended" estimate mixes your games with Meta Lab's, which counts as 6 games.
+- **History** with delete, and CSV export.
+
+The log lives in the browser and, when you're signed in, on your account. A server that loses its database
+(Render's free plan) gets your games back from the browser copy on your next visit.
 
 The server starts from the committed snapshot (`data/store.json`). When the newest sync is more than 20
 hours old, the next visit starts a background refresh from sorcerycard.io. A host that sleeps when idle
