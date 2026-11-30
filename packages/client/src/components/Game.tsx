@@ -3520,7 +3520,11 @@ function GameInner({
       {/* DESKTOP: a short rail with only what you use every turn (Undo, Chat, End turn). Every other
           tool lives in the ☰ Menu in the top bar, so the screen shows what matters now. */}
       {!mobile && (
-        <nav className="d-leftmenu">
+        <nav className="d-leftmenu status-rail">
+          {/* the opponent at the top, you at the bottom, as you sit at the table */}
+          <StatusCard view={view} pid={(1 - me) as PlayerId} isMe={false} active={view.activePlayer === (1 - me)}
+            onZone={(zone) => setZoneView({ pid: (1 - me) as PlayerId, zone })} />
+          <div className="rail-actions">
           {!isSpectator && view.phase !== 'over' && session.requestUndo && (
             <button className="railbtn" title="Ask to roll back the last action (Backspace)" onClick={() => session.requestUndo!()}>
               <span className="ri">↩</span><span className="rl">Undo</span>
@@ -3536,6 +3540,8 @@ function GameInner({
               <span className="ri">✅</span><span className="rl">Done</span>
             </button>
           )}
+          </div>
+          <StatusCard view={view} pid={me} isMe active={view.activePlayer === me} onZone={(zone) => setZoneView({ pid: me, zone })} />
           {!isSpectator && view.phase !== 'over' && (
             <button className="railbtn railturn" title="End your turn" disabled={!myTurn && view.interject?.player !== me} onClick={tryEndTurn}>
               <span className="ri">▶</span><span className="rl">End turn</span>
@@ -5547,7 +5553,7 @@ const DESKTOP_MAX_ASPECT = 2.2
 // Left action rail (square icon+label tiles, like the mobile left menu) and the right sidebar
 // (card preview + log). Both are kept compact so the central board gets the most room. A column
 // gap separates the rail from the board (and the board from the sidebar).
-const RAIL_W = 94
+const RAIL_W = 236 // the status column: both players' life, mana, thresholds and hands, plus Undo and End turn
 const SIDEBAR_MIN = 286
 const COL_GAP = 24
 // Width of the vertical scrollbar reserved inside the (scrollable) board column, so the board
@@ -5740,6 +5746,69 @@ function auraWallBg(name: string): string {
 /** The game log with a search box. Empty box: the latest `tail` lines, as before. With a query: every
  *  line of the log the client holds that contains it (case-insensitive, matched against the text as
  *  displayed), each prefixed with its turn so an old line can be placed. Esc or ✕ clears. */
+/** A player's status at a glance, in the desktop left column: portrait, life (and death's door), mana
+ *  left of this turn's total, all four thresholds, hand, decks and cemetery. The opponent's hand is
+ *  drawn as the card backs you'd see across the table, large enough to count, with the number beside. */
+const ELEMENTS = ['air', 'earth', 'fire', 'water'] as const
+function StatusCard({ view, pid, isMe, active, onZone }: {
+  view: PlayerView; pid: PlayerId; isMe: boolean; active: boolean; onZone: (zone: 'cemetery' | 'banished' | 'collection') => void
+}) {
+  const p = view.players[pid]
+  const avatar = view.units[p.avatarUnitId] as UnitState | undefined
+  const aff = affinity(view as any, pid)
+  const spent = (p as any).manaSpent ?? 0
+  const hc = p.handCounts as { spells: number; sites: number; mixed?: boolean }
+  const handN = hc.mixed ? hc.spells : hc.spells + hc.sites
+  const handSplit = hc.mixed ? 'spellbook and sites mixed' : `${hc.spells} spell${hc.spells === 1 ? '' : 's'} · ${hc.sites} site${hc.sites === 1 ? '' : 's'}`
+  const backs = Math.min(handN, 10)
+  return (
+    <section className={`statuscard ${isMe ? 'me' : 'opp'} ${active ? 'active' : ''}`} aria-label={`${p.name}: status`} data-status={isMe ? 'me' : 'opp'}>
+      <header>
+        {avatar && <span className="sc-portrait"><CardImg name={avatar.name} className="sc-img" /></span>}
+        <div className="sc-who">
+          <b>{p.name}</b>
+          <span className="sc-turn">{active ? (isMe ? 'Your turn' : 'Their turn') : avatar?.name ?? ''}</span>
+        </div>
+      </header>
+      <div className="sc-vitals">
+        <div className={`sc-life ${(avatar?.life ?? 20) <= 5 ? 'low' : ''}`} title="Life">
+          <span className="sc-big" data-life>{avatar?.life ?? '–'}</span>
+          <span className="sc-lbl">{avatar?.deathsDoor ? "death's door" : 'life'}</span>
+        </div>
+        <div className="sc-mana" title="Mana: left this turn / this turn's total">
+          <span className="sc-big" data-mana>{p.mana}<small>/{p.mana + spent}</small></span>
+          <span className="sc-lbl">mana</span>
+        </div>
+      </div>
+      <div className="sc-thresh" title="Elemental thresholds (from the sites they control)">
+        {ELEMENTS.map((el) => (
+          <span key={el} className={`sc-el el-${el} ${aff[el] ? '' : 'zero'}`} title={`${el[0].toUpperCase() + el.slice(1)} threshold: ${aff[el]}`}>
+            <ThreshTri el={el} /><b>{aff[el]}</b>
+          </span>
+        ))}
+      </div>
+      {!isMe && (
+        <div className="sc-hand" title={`Their hand: ${handN} card${handN === 1 ? '' : 's'} (${handSplit})`}>
+          <div className="sc-backs" aria-hidden="true" style={{ ['--n' as any]: backs }}>
+            {Array.from({ length: backs }, (_, i) => {
+              const kind = hc.mixed || i < hc.spells ? 'spell' : 'site'
+              // every card stands upright in the fan, sites turned on their side, so they're the same size
+              return <span key={i} className={`sc-back sc-back-${kind}`}><CardBack kind={kind} /></span>
+            })}
+          </div>
+          <div className="sc-handcount"><b data-hand-count>{handN}</b> in hand<small>{handSplit}</small></div>
+        </div>
+      )}
+      {isMe && <div className="sc-handline">Hand <b>{handN}</b> <small>({handSplit})</small></div>}
+      <div className="sc-decks">
+        <span title={`Spellbook: ${p.spellbookCount} cards`}><CardBack kind="spell" className="sc-deckicon" />{p.spellbookCount}</span>
+        <span title={`Atlas: ${p.atlasCount} sites`}><CardBack kind="site" className="sc-deckicon" />{p.atlasCount}</span>
+        <button title={`Cemetery: ${p.cemetery.length} cards (open)`} onClick={() => onZone('cemetery')}>⚰ {p.cemetery.length}</button>
+      </div>
+    </section>
+  )
+}
+
 /** An element's box in an ancestor's LAYOUT coordinates (summed offsetLeft/offsetTop), ignoring CSS
  *  transforms — unlike getBoundingClientRect, it stays exact when the board is scaled or tilted in 3D. */
 export function layoutBox(el: HTMLElement, ancestor: HTMLElement): { left: number; top: number; width: number; height: number } {
@@ -6431,7 +6500,7 @@ function PlayerBar({ view, pid, isMe, active, onZone, onInfo, clockMs, clockRunn
         </span>
       )}
       <span className="bar-life" title="Life">❤ {avatar?.life ?? '-'}</span>
-      <span title="Mana">◆ {p.mana}</span>
+      <span className="bar-mana" title="Mana">◆ {p.mana}</span>
       {hasThresh && (
         <span className="barthresh" title="Elemental thresholds (from controlled sites)">
           {aff.air > 0 && <span className="el-air" title="Air threshold"><ThreshTri el="air" />{aff.air}</span>}

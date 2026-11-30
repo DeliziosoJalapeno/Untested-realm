@@ -3324,3 +3324,66 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 /* dialogs you open yourself (from the Menu or a key) sit above whatever the game is asking: a concede
    confirmation opened during the first-site prompt used to appear underneath it, out of reach */
 .modal.confirm-concede, .modal.shortcuts-sheet, .modal.settings-modal, .modal.takeback { z-index: 250; }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+   THE STATUS COLUMN (desktop): the opponent at the top, you at the bottom, as at a table. Life and
+   mana large, all four thresholds (0 dimmed), the opponent's hand as countable card backs, decks
+   and cemetery; Undo/Chat between the two, End turn at the foot. The bars above and below the
+   board drop what this column shows and keep their piles and zone buttons.
+   ════════════════════════════════════════════════════════════════════════════════════════════ */
+.game.scaled .d-leftmenu.status-rail { align-items: stretch; gap: 10px; padding: 10px 10px 10px 12px; }
+.statuscard {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; border-radius: 12px; font-size: 12px; color: #e9dfc8;
+  background: linear-gradient(#211a13, #18130e); border: 1px solid rgba(214, 170, 100, .28);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 225, 170, .06);
+}
+.statuscard.active { border-color: rgba(233, 196, 106, .75); box-shadow: 0 0 0 1px rgba(233, 196, 106, .35), 0 0 22px rgba(233, 196, 106, .18), 0 6px 16px rgba(0, 0, 0, .45); }
+.statuscard header { display: flex; align-items: center; gap: 10px; }
+.sc-portrait { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 50%; padding: 2px; background: linear-gradient(#e7c27a, #8a5f22); box-shadow: 0 3px 8px rgba(0, 0, 0, .6); }
+.statuscard.opp .sc-portrait { background: linear-gradient(#e08a7a, #8a2f22); }
+.sc-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 22%; display: block; }
+.sc-who { display: grid; gap: 2px; min-width: 0; }
+.sc-who b { font: 700 15px/1.1 'Cinzel', Georgia, serif; color: #f3dfb5; letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-turn { font-size: 11px; color: #a99b80; }
+.statuscard.active .sc-turn { color: #e9c46a; font-weight: 600; }
+.sc-vitals { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.sc-vitals > div { display: grid; justify-items: center; padding: 6px 4px 5px; border-radius: 10px; background: rgba(0, 0, 0, .28); border: 1px solid rgba(255, 220, 170, .08); }
+.sc-big { font: 700 30px/1 'Cinzel', Georgia, serif; font-variant-numeric: tabular-nums; }
+.sc-big small { font-size: 16px; color: #a99b80; margin-left: 1px; }
+.sc-lbl { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #a99b80; margin-top: 3px; }
+.sc-life .sc-big { color: #ff8f7a; text-shadow: 0 0 12px rgba(255, 80, 50, .25); }
+.sc-life.low .sc-big { color: #ff5a43; animation: sc-pulse 1.6s ease-in-out infinite; }
+@keyframes sc-pulse { 50% { text-shadow: 0 0 16px rgba(255, 60, 40, .85); } }
+.sc-mana .sc-big { color: #9ec9ff; text-shadow: 0 0 12px rgba(80, 150, 255, .25); }
+.sc-thresh { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.sc-el { display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 0; border-radius: 8px; background: rgba(0, 0, 0, .22); font-size: 14px; }
+.sc-el b { font-variant-numeric: tabular-nums; }
+.sc-el.zero { opacity: .32; }
+.sc-el.el-air b { color: #d7e3f2; } .sc-el.el-earth b { color: #d8b47a; } .sc-el.el-fire b { color: #ff9a6a; } .sc-el.el-water b { color: #7fc0ff; }
+/* the opponent's hand: card backs big enough to count at a glance (they spread across the card's width
+   and overlap only as the hand grows), with the count under them */
+.sc-hand { display: grid; gap: 6px; padding: 4px 2px 0; }
+.sc-backs { --w: 190px; display: flex; align-items: flex-end; justify-content: center; height: 68px; overflow: hidden; }
+.sc-back { position: relative; width: 46px; height: 64px; flex: 0 0 auto; border-radius: 4px; box-shadow: 0 3px 7px rgba(0, 0, 0, .65); overflow: hidden; }
+.sc-back img { position: absolute; display: block; border-radius: 4px; }
+.sc-back-spell img { inset: 0; width: 100%; height: 100%; }
+.sc-back-site img { width: 64px; height: 46px; left: -9px; top: 9px; rotate: 90deg; }
+.sc-back + .sc-back { margin-left: min(4px, calc((var(--w) - var(--n, 1) * 46px) / max(var(--n, 1) - 1, 1))); }
+.sc-handcount { display: flex; align-items: baseline; justify-content: center; gap: 6px; color: #a99b80; font-size: 12px; }
+.sc-handcount b { font: 700 26px/1 'Cinzel', Georgia, serif; color: #f3dfb5; }
+.sc-handcount small { font-size: 11px; }
+.sc-handcount small::before { content: '· '; }
+.sc-handline { font-size: 12px; color: #c9bda4; } .sc-handline b { color: #f3dfb5; font-size: 14px; } .sc-handline small { color: #a99b80; }
+.sc-decks { display: flex; align-items: center; gap: 10px; color: #c9bda4; }
+.sc-decks > span { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.sc-deckicon { width: 16px; height: auto; border-radius: 2px; }
+.sc-decks button { margin: 0 0 0 auto; padding: 3px 8px; font-size: 12px; background: rgba(0, 0, 0, .3); border-color: rgba(214, 170, 100, .3); }
+/* between the two cards: Undo / Chat / Done in a row */
+.status-rail .rail-actions { display: flex; gap: 6px; justify-content: center; }
+.status-rail .rail-actions .railbtn { width: 64px; height: 56px; margin: 0; }
+.status-rail .rail-actions .railbtn .ri { font-size: 20px; }
+.status-rail .statuscard.me { margin-top: auto; }
+.game.scaled .status-rail .railbtn.railturn { align-self: center; margin-top: 2px; }
+/* the bars beside the board drop what the status column shows */
+.game.scaled .playerbar :is(.bar-life, .bar-mana, .barthresh, .deckcount, .medallion, .handbacks) { display: none !important; }
+.game.scaled .manawidget { display: none; }
