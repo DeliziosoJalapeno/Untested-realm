@@ -62,10 +62,14 @@ export interface MetaReport {
   prep: MetaPrep[]
   events: { id: string; name: string; date: string; tier: string; players?: number; decks: number; url?: string; source: string }[]
   articles: { title: string; url: string; date: string; source: string; mentions: string[] }[]
+  freshness: { newestEvent: string | null; daysSinceNewestEvent: number | null; eventsStale: boolean; psoReleasedThrough: string; psoFrom: string; daysSincePso: number; psoStale: boolean; stale: boolean }
   warnings: string[]
 }
 
-export interface MetaStatus { asOf: string | null; lastSync: string | null; syncing: boolean; lastError: string | null; lastResult: string | null; events: number; decks: number; syncEnabled: boolean }
+export interface MetaStatus {
+  asOf: string | null; lastSync: string | null; syncing: boolean; lastError: string | null; lastResult: string | null; events: number; decks: number; syncEnabled: boolean
+  pso?: { releasedThrough: string; totalGames: number; from: string; checkedAt: string | null; lastError: string | null }
+}
 
 export interface MetaEvaluation {
   name: string

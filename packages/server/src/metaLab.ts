@@ -11,6 +11,8 @@
 //   META_LAB_SYNC=off|on     pull new results (default: on in production, off in development)
 //   META_LAB_STORE           where refreshed data is kept across restarts (default: next to SORCERY_DB)
 //   META_CACHE_DIR           the HTTP cache (default: the OS temp folder on the server)
+//   META_LAB_PSO_URL         where to look for a newer psoStats.json (default: main on GitHub; "off": disk only).
+//                            Meta Lab never calls PSO: it ingests what Realmforge's PSO workflow commits.
 import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { gzipSync } from 'node:zlib'
@@ -23,7 +25,8 @@ const persistPath = process.env.META_LAB_STORE || (process.env.SORCERY_DB ? join
 let service: InstanceType<typeof MetaService> | null = null
 function meta(): InstanceType<typeof MetaService> {
   process.env.META_CACHE_DIR ||= join(tmpdir(), 'realmforge-meta-cache')
-  service ??= new MetaService({ sync: syncOn, persistPath, log: (m) => console.log(m) })
+  const psoUrl = process.env.META_LAB_PSO_URL === 'off' ? null : process.env.META_LAB_PSO_URL || undefined
+  service ??= new MetaService({ sync: syncOn, persistPath, log: (m) => console.log(m), ...(psoUrl !== undefined ? { psoUrl } : {}) })
   return service
 }
 

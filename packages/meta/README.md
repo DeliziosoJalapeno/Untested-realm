@@ -34,7 +34,8 @@ hours old, the next visit starts a background refresh from sorcerycard.io. A hos
 (Render's free plan) never fires timers, but it does wake for the first visitor. Settings:
 `META_LAB_SYNC=on|off` (default on in production), `META_LAB_STORE` (where refreshed data is kept
 between restarts; default is next to `SORCERY_DB`), and `META_CACHE_DIR` (the HTTP cache; default is the
-OS temp folder). Engine self-play and manual imports stay CLI jobs. Commit the store after running them and
+OS temp folder), and `META_LAB_PSO_URL` (where to look for a newer `psoStats.json`; default is `main` on
+GitHub, and `off` means disk only). Engine self-play and manual imports stay CLI jobs. Commit the store after running them and
 the site picks them up on its next deploy.
 
 ## Sources
@@ -42,7 +43,7 @@ the site picks them up on its next deploy.
 | Source | What it gives | How |
 |---|---|---|
 | **sorcerycard.io** tournament results | Premier, regional, local and online events with player counts and the full decklist of each reported finisher (usually the top 8) | Scrapes `/tournaments` (listing), event pages and the JSON embedded in each deck page. Robots.txt allows it. One request at a time with a gap, and decks are cached forever. |
-| **Play Sorcery Online** | Avatar and element shares and win rates over ~30k online games, plus per-card "drawn vs not drawn" impact | Reads the snapshot the game already keeps (`packages/shared/src/cards/psoStats.json`, refreshed by the PSO workflow). |
+| **Play Sorcery Online** | Avatar and element shares and win rates over ~30k online games, plus per-card "drawn vs not drawn" impact | Meta Lab never calls PSO. It ingests `packages/shared/src/cards/psoStats.json`, which Realmforge's own PSO key and workflow produce. The site keeps the newest release it can see: the bundled copy, the file on disk, and `main`'s copy on GitHub, checked every 30 minutes with an ETag. A release the workflow commits reaches the Meta Lab tab without a redeploy. |
 | **Manual imports** | Small events nobody publishes (under 10 players), full standings, **round-by-round pairings**, and the team's testing logs | JSON or CSV files (see `examples/`). Decks can be sorcerytcg.com or sorcerycard.io links, text lists or file paths. |
 | **Articles** | Which avatars and cards players are writing about, as a leading indicator | sorcerycard.io articles (sitemap) plus any RSS/Atom feeds and pages listed in `config/sources.json`. |
 | **Engine self-play** | A rough price for matchups nobody has logged | The repo's bots play each top archetype's best list against the others. These games are weighted low. |
@@ -95,6 +96,10 @@ EV rests on real games.
 
 Threat and answer roles come from the card database and mechanic tags (`src/cards.ts`). Fix any card's
 roles in `config/roles.json`.
+
+**Staleness.** When the newest tournament result is more than `staleAfterDays` old (21), or the PSO release
+is more than `psoStaleAfterDays` old (21), the report carries a warning. The brief, the dashboard and the
+site's Meta Lab tab all show it, and `report.freshness` has the numbers.
 
 **Preparation plan.** Testing hours for each candidate deck are split by `share × uncertainty` of each
 matchup, so time goes where a result would change the decision. If the deck is light on answers to a

@@ -27,7 +27,9 @@ const REPORT: MetaReport = {
   cards: [{ card: 'Firebolts', type: 'Magic', adoption: 0.4, recent: 0.5, earlier: 0.2, delta: 0.3, avgCopies: 3, decks: 6, archetypes: [{ name: 'Fire Necromancer', rate: 1, lists: 4 }], psoImpact: 1.2 }],
   prep: [{ name: 'Fire Necromancer (top EV)', archetype: 'Fire Necromancer', ev: 0.56, evidence: 0, testing: [{ opponent: 'Fire Pathfinder', share: 0.4, p: 0.6, n: 5, real: 0, hours: 6, why: 'self-play only: confirm with real games' }], exposure: [], suggestions: [] }],
   events: [{ id: 'e1', name: 'Grand Contest', date: '2026-10-11', tier: 'premier', players: 40, decks: 8, url: 'https://sorcerycard.io/t', source: 'sorcerycard' }],
-  articles: [], warnings: [],
+  articles: [],
+  freshness: { newestEvent: '2026-10-25', daysSinceNewestEvent: 36, eventsStale: true, psoReleasedThrough: '2026-11-14', psoFrom: 'bundled snapshot', daysSincePso: 16, psoStale: false, stale: true },
+  warnings: ['Stale tournament data: the newest result is from Oct 25, 2026 (36 days ago).'],
 }
 const EVAL: MetaEvaluation = {
   name: 'My Necro', archetype: 'Fire Necromancer', elements: ['fire'], inField: { projected: 0.6, lists: 4, wins: 1 }, ev: 0.56, evidence: 0,
@@ -56,6 +58,9 @@ describe('Meta Lab page', () => {
     expect(await screen.findByText('The field is soft to artifacts')).toBeTruthy()
     expect(screen.getAllByText(/Fire Necromancer/).length).toBeGreaterThan(0)
     expect(screen.getByText('Disenchant')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toContain('36 days ago')
+    expect(screen.getByText(/was still rising/)).toBeTruthy()
+    expect(screen.getByText(/PSO release through/)).toBeTruthy()
   })
 
   it('switches tabs and prices a deck', async () => {

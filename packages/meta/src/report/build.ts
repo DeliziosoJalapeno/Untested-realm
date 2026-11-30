@@ -32,7 +32,46 @@ export interface Report {
   prep: PrepCandidate[]
   events: { id: string; name: string; date: string; tier: string; players?: number; decks: number; url?: string; source: string }[]
   articles: { title: string; url: string; date: string; source: string; mentions: string[] }[]
+  /** how current the data is; `stale` drives the warning banner */
+  freshness: Freshness
   warnings: string[]
+}
+
+export interface Freshness {
+  newestEvent: string | null
+  daysSinceNewestEvent: number | null
+  eventsStale: boolean
+  psoReleasedThrough: string
+  psoFrom: string
+  daysSincePso: number
+  psoStale: boolean
+  stale: boolean
+}
+
+const daysFrom = (a: string, b: string) => Math.floor((Date.parse(b) - Date.parse(a)) / 86400000)
+
+/** How old the newest tournament result and the PSO release are, as of `asOf`. */
+export function freshness(newestEvent: string | null, asOf: string, cfg: Pick<MetaConfig, 'staleAfterDays' | 'psoStaleAfterDays'>): Freshness {
+  const p = psoInfo()
+  const daysEv = newestEvent ? daysFrom(newestEvent, asOf) : null
+  const daysPso = daysFrom(p.releasedThrough, asOf)
+  const eventsStale = daysEv === null || daysEv > cfg.staleAfterDays
+  const psoStale = daysPso > cfg.psoStaleAfterDays
+  return { newestEvent, daysSinceNewestEvent: daysEv, eventsStale, psoReleasedThrough: p.releasedThrough, psoFrom: p.from, daysSincePso: daysPso, psoStale, stale: eventsStale || psoStale }
+}
+
+const longDate = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+
+/** The warning lines for stale data, in the words the brief, the dashboard and the site show. */
+export function stalenessWarnings(f: Freshness): string[] {
+  const out: string[] = []
+  if (f.eventsStale) {
+    out.push(f.newestEvent
+      ? `Stale tournament data: the newest result is from ${longDate(f.newestEvent)} (${f.daysSinceNewestEvent} days ago). The projected field, momentum and card trends describe the meta as of then, and any events since are missing. Add recent events by hand (npm run meta -- import) or wait for the sources to post them.`
+      : 'No tournament results in the analysis window.')
+  }
+  if (f.psoStale) out.push(`Stale online data: the Play Sorcery Online release in use runs through ${longDate(f.psoReleasedThrough)} (${f.daysSincePso} days ago). A newer release is ingested automatically once Realmforge's PSO workflow commits it.`)
+  return out
 }
 
 function loadCandidateDeck(ref: string | object): DeckList | null {
@@ -48,6 +87,8 @@ function loadCandidateDeck(ref: string | object): DeckList | null {
 export function buildReport(store: MetaStore, cfg: MetaConfig, asOf: string, candidateDecks: Map<string, DeckList> = new Map()): Report {
   const warnings: string[] = []
   const snap = buildSnapshot(store, cfg, asOf)
+  const fresh = freshness(snap.events.map((e) => e.date).sort().at(-1) ?? null, asOf, cfg)
+  warnings.push(...stalenessWarnings(fresh))
   if (!snap.weighted.length) warnings.push('No decklists in the analysis window — run `npm run meta -- sync` first.')
 
   // candidates: listed decks first; otherwise the analysis picks from the top of the field
@@ -86,7 +127,7 @@ export function buildReport(store: MetaStore, cfg: MetaConfig, asOf: string, can
   for (const e of snap.events) srcCount.set(e.source, (srcCount.get(e.source) ?? 0) + 1)
   const sources = [
     ...[...srcCount].map(([name, n]) => ({ name, detail: `${n} events in window` })),
-    { name: 'Play Sorcery Online', detail: `${psoInfo.totalGames.toLocaleString()} online constructed games, released through ${psoInfo.releasedThrough} (data: playsorceryonline.com)` },
+    { name: 'Play Sorcery Online', detail: `${psoInfo().totalGames.toLocaleString()} online constructed games, released through ${psoInfo().releasedThrough} (data: playsorceryonline.com; ${psoInfo().from})` },
   ]
   const archOut = snap.archetypes.filter((a) => a.projected >= 0.004 || a.entries > 0).map((a) => {
     const { core, flex } = archetypeCards(snap, a.key)
@@ -113,6 +154,7 @@ export function buildReport(store: MetaStore, cfg: MetaConfig, asOf: string, can
     events: snap.events.sort((a, b) => b.date.localeCompare(a.date)).map((e) => ({ id: e.id, name: e.name, date: e.date, tier: e.tier, players: e.players, decks: decksPerEvent.get(e.id) ?? 0, url: e.url, source: e.source })),
     articles: Object.values(store.articles).filter((a) => a.date >= snap.window.from && a.date <= asOf).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
       .map((a) => ({ title: a.title, url: a.url, date: a.date, source: a.source, mentions: a.mentions.slice(0, 8).map((m) => m.card ?? m.avatar!) })),
+    freshness: fresh,
     warnings,
   }
 }

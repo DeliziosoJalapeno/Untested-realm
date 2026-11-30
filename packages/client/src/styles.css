@@ -3037,3 +3037,5 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .ml-eval p { margin: 0; font-size: 14px; }
 .ml-sugg { display: grid; gap: 4px; font-size: 13px; }
 @media (max-width: 760px) { .ml-two { grid-template-columns: minmax(0, 1fr); } .ml-holes { grid-template-columns: minmax(0, 1fr); } }
+.ml-warn { background: rgba(255, 207, 86, 0.08); border: 1px solid #8a7330; border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; }
+.ml-warn p { margin: 4px 0; font-size: 13px; line-height: 1.45; color: #f4e3b2; }

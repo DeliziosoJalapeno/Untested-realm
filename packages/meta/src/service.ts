@@ -13,6 +13,7 @@ import { buildReport, type Report } from './report/build'
 import { classifyDeck } from './analysis/archetypes'
 import { DEFAULT_STORE, emptyStore, loadStore, upsert } from './store'
 import { syncStore } from './sync'
+import { offerPso, psoInfo, reloadPsoFile, PSO_MAIN_URL } from './sources/pso'
 import type { DeckList, MetaStore } from './types'
 
 export interface MetaServiceOptions {
@@ -24,6 +25,11 @@ export interface MetaServiceOptions {
   staleHours?: number
   /** pull from the online sources at all */
   sync?: boolean
+  /** where to look for a newer psoStats.json than the one on disk (null: disk only). Realmforge's PSO
+   *  workflow commits it to main; reading main's copy picks a release up before the redeploy. */
+  psoUrl?: string | null
+  /** how often to look for a newer PSO release */
+  psoCheckMinutes?: number
   log?: (m: string) => void
 }
 
@@ -33,6 +39,7 @@ export interface MetaStatus {
   syncing: boolean
   lastError: string | null
   lastResult: string | null
+  pso: { releasedThrough: string; totalGames: number; from: string; checkedAt: string | null; lastError: string | null }
   events: number
   decks: number
   syncEnabled: boolean
@@ -49,10 +56,44 @@ export class MetaService {
   private lastError: string | null = null
   private lastResult: string | null = null
   private opts: Required<Omit<MetaServiceOptions, 'persistPath'>> & { persistPath?: string }
+  private psoCheckedAt = 0
+  private psoEtag = ''
+  private psoError: string | null = null
+  private psoChecking: Promise<boolean> | null = null
 
   constructor(opts: MetaServiceOptions = {}) {
-    this.opts = { baseStore: DEFAULT_STORE, staleHours: 20, sync: true, log: () => {}, ...opts }
+    this.opts = { baseStore: DEFAULT_STORE, staleHours: 20, sync: true, log: () => {}, psoUrl: PSO_MAIN_URL, psoCheckMinutes: 30, ...opts }
     this.load()
+    reloadPsoFile()
+  }
+
+  /** Take the newest PSO release Realmforge has published: psoStats.json on disk, then main's copy.
+   *  Rebuilds the report when a newer release arrives. Resolves true when one did. */
+  ingestPso(): Promise<boolean> {
+    if (this.psoChecking) return this.psoChecking
+    this.psoCheckedAt = Date.now()
+    this.psoChecking = (async () => {
+      const before = psoInfo().releasedThrough
+      reloadPsoFile()
+      const url = this.opts.psoUrl
+      if (url) {
+        try {
+          const res = await fetch(url, { headers: this.psoEtag ? { 'if-none-match': this.psoEtag } : {}, signal: AbortSignal.timeout(20_000) })
+          if (res.status === 200) {
+            this.psoEtag = res.headers.get('etag') ?? ''
+            offerPso(await res.json(), 'Realmforge main branch')
+          } else if (res.status !== 304) throw new Error(`HTTP ${res.status}`)
+          this.psoError = null
+        } catch (e) { this.psoError = String((e as Error)?.message ?? e) }
+      }
+      const changed = psoInfo().releasedThrough !== before
+      if (changed) {
+        this.opts.log(`[meta] ingested PSO release through ${psoInfo().releasedThrough} (${psoInfo().from})`)
+        this.rebuild()
+      }
+      return changed
+    })().finally(() => { this.psoChecking = null })
+    return this.psoChecking
   }
 
   private load() {
@@ -81,7 +122,7 @@ export class MetaService {
     const asOf = today()
     this.report = buildReport(this.store, this.cfg, asOf)
     this.json = JSON.stringify(this.report)
-    this.etag = `"${asOf}-${Object.keys(this.store.entries).length}-${Object.keys(this.store.matches).length}-${this.json.length}"`
+    this.etag = `"${asOf}-${psoInfo().releasedThrough}-${Object.keys(this.store.entries).length}-${Object.keys(this.store.matches).length}-${this.json.length}"`
     this.builtFor = asOf
   }
 
@@ -89,6 +130,7 @@ export class MetaService {
   current(): { json: string; etag: string } {
     if (!this.report || this.builtFor !== today()) this.rebuild()
     this.refreshIfStale()
+    if (Date.now() - this.psoCheckedAt > this.opts.psoCheckMinutes * 60_000) void this.ingestPso()
     return { json: this.json, etag: this.etag }
   }
 
@@ -100,6 +142,7 @@ export class MetaService {
   status(): MetaStatus {
     return {
       asOf: this.report?.asOf ?? null, lastSync: this.lastSync(), syncing: !!this.syncing, lastError: this.lastError, lastResult: this.lastResult,
+      pso: { ...psoInfo(), checkedAt: this.psoCheckedAt ? new Date(this.psoCheckedAt).toISOString() : null, lastError: this.psoError },
       events: Object.keys(this.store.events).length, decks: Object.keys(this.store.entries).length, syncEnabled: this.opts.sync,
     }
   }

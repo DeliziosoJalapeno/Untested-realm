@@ -89,6 +89,11 @@ export default function MetaLabPage({ onBack, decks }: { onBack: () => void; dec
       {!report && !error && <p className="ml-muted">Loading the metagame…</p>}
       {report && (
         <>
+          {report.warnings.length > 0 && (
+            <div className="ml-warn" role="status">
+              {report.warnings.map((w) => <p key={w}>⚠ {w}</p>)}
+            </div>
+          )}
           <Freshness report={report} status={status} onRefreshed={setStatus} />
           {tab === 'overview' && <Overview r={report} />}
           {tab === 'matchups' && <Matchups r={report} />}
@@ -109,6 +114,7 @@ function Freshness({ report, status, onRefreshed }: { report: MetaReport; status
       {report.totals.events} events · {report.totals.decks} decklists · {report.totals.players.toLocaleString()} players reported
       {newest && <> · newest result {day(newest)}</>}
       {status?.lastSync && <> · checked {new Date(status.lastSync).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</>}
+      {report.freshness && <> · PSO release through {day(report.freshness.psoReleasedThrough)}</>}
       {status?.syncing && <> · <b>checking for new results…</b></>}
       {auth.isAdminUser() && status?.syncEnabled && !status.syncing && (
         <button disabled={busy} onClick={async () => { setBusy(true); try { onRefreshed(await refreshMeta(auth.getToken())) } finally { setBusy(false) } }}>Refresh now</button>
@@ -124,7 +130,7 @@ function Overview({ r }: { r: MetaReport }) {
   return (
     <div className="ml-grid">
       <section className="ml-lede">
-        {lead && <p><b>{lead.name}</b> leads the projected field at <b>{pct(lead.projected)}</b>{lead.momentum > 0.01 ? <> and is still rising ({pts(lead.momentum)} pts)</> : null}.
+        {lead && <p><b>{lead.name}</b> leads the projected field at <b>{pct(lead.projected)}</b>{lead.momentum > 0.01 ? <> and {r.freshness?.eventsStale ? 'was' : 'is'} still rising ({pts(lead.momentum)} pts){r.freshness?.eventsStale && r.freshness.newestEvent ? <> as of {day(r.freshness.newestEvent)}</> : null}</> : null}.
           {best && <> Against that field, <b>{best.name}</b> has the best expected win rate ({pct(best.ev)}).</>}
           {r.totals.withMatches === 0 && <> No real games are logged yet, so matchup numbers are estimates from overall strength and engine self-play.</>}</p>}
       </section>

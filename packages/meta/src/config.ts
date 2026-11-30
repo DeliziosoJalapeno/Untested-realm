@@ -26,6 +26,10 @@ export interface MetaConfig {
   matchWeights: { tournament: number; testing: number; sim: number }
   candidates: Candidate[]
   testingHours: number
+  /** warn when the newest tournament result is older than this many days */
+  staleAfterDays: number
+  /** warn when the PSO release in use is older than this (PSO releases about twice a month) */
+  psoStaleAfterDays: number
   tierRules?: TierRules
   articles?: ArticleSourceConfig
 }
@@ -40,6 +44,8 @@ export const DEFAULT_CONFIG: MetaConfig = {
   matchWeights: { tournament: 1, testing: 0.6, sim: 0.25 },
   candidates: [],
   testingHours: 40,
+  staleAfterDays: 21,
+  psoStaleAfterDays: 21,
 }
 
 export const CONFIG_DIR = resolve(import.meta.dirname, '../config')
