@@ -3301,3 +3301,26 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .settings-volume { display: grid; grid-template-columns: auto 1fr 44px; align-items: center; gap: 10px; }
 .settings-volume input[type="range"] { width: 100%; accent-color: #e9c46a; }
 .settings-volnum { text-align: right; font-variant-numeric: tabular-nums; color: #b9b2a0; font-size: 13px; }
+
+/* Meta Lab in the game: the matchup beside the log, and the logged result on the game-over screen */
+.matchup { margin: 6px 8px; padding: 8px 10px; border-radius: 10px; background: linear-gradient(#1f1a14, #17130e); border: 1px solid rgba(214, 170, 100, .35); font-size: 13px; }
+.matchup header { display: flex; align-items: center; justify-content: space-between; }
+.matchup .mu-title { font: 600 11px/1 'Cinzel', Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: #c9a86a; }
+.matchup .mu-toggle { font-size: 11px; padding: 2px 8px; margin: 0; background: transparent; border-color: rgba(214, 170, 100, .35); color: #d9c9a8; }
+.matchup p { margin: 5px 0 0; line-height: 1.4; color: #e9dfc8; }
+.matchup .mu-vs span { color: #9a8f7a; margin: 0 4px; font-style: italic; }
+.matchup .mu-muted { color: #9a8f7a; }
+.matchup .mu-good { color: #8fdca5; } .matchup .mu-bad { color: #ff9b8a; }
+.matchup .mu-cards { font-size: 12px; }
+.postlog { margin: 10px auto 6px; max-width: 520px; padding: 10px 12px; border-radius: 10px; text-align: left; background: rgba(233, 196, 106, .07); border: 1px solid rgba(233, 196, 106, .3); }
+.postlog p { margin: 0 0 6px; font-size: 14px; }
+.postlog textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; }
+.postlog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.postlog-actions a { color: #9ecbff; font-size: 13px; margin-left: auto; }
+.postlog.voided { opacity: .75; }
+.postlog-void { color: #ffcf56; }
+.postlog-off { font-size: 13px; color: #b9b2a0; }
+
+/* dialogs you open yourself (from the Menu or a key) sit above whatever the game is asking: a concede
+   confirmation opened during the first-site prompt used to appear underneath it, out of reach */
+.modal.confirm-concede, .modal.shortcuts-sheet, .modal.settings-modal, .modal.takeback { z-index: 250; }

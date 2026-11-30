@@ -90,6 +90,7 @@ import { CHAT_PHRASES } from '../chatPhrases'
 import { sfx, preloadSfx, type SfxKey } from '../sfx'
 import { getSetting, subscribeSettings } from '../settings'
 import SettingsModal from './SettingsModal'
+import { MatchupPanel, PostGameLog } from './MatchupPanel'
 import { fmtCoord as squareLabel, relabelCoords } from '../coords'
 import { auraStackLayout } from '../auraStack'
 import { drawableMarks, type BotTrail, type TrailMark } from '../botTrail'
@@ -3684,6 +3685,7 @@ function GameInner({
           <h2>{view.winner !== null
             ? (view.players[view.winner].name === 'You' ? 'You win!' : `${view.players[view.winner].name} wins!`)
             : view.draw ? "It's a draw! Both Avatars fell at once." : 'Game over'}</h2>
+          {session.matchup && <PostGameLog startedAt={session.matchup.startedAt} />}
           {session.kind === 'online' && session.rematchDeadline != null && session.rematchVote && (
             <RematchPrompt
               deadline={session.rematchDeadline}
@@ -4862,6 +4864,7 @@ function GameInner({
           <BotRecap trail={trail} playing={view.activePlayer === botControl?.botSeat} hidden={!trailShown}
             onToggle={() => setTrailHiddenFor(trailShown ? trail.turn : null)} onPick={setHover} />
         )}
+        {session.matchup && <MatchupPanel mine={session.matchup.decks[0]} theirs={session.matchup.decks[1]} />}
         <GameLog log={view.log} tail={40} onPick={setHover} />
       </aside>
 

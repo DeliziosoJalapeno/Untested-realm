@@ -118,6 +118,9 @@ export interface Session {
   rematchOpp?: boolean
   /** true while the room is back at DECK SELECTION for an agreed rematch (view === null) */
   rematchLobby?: boolean
+  /** a constructed game against the computer: both decks and when it began, for Meta Lab's matchup panel
+   *  and the game-over testing-log entry (seat 0 is the player) */
+  matchup?: { decks: [DeckList, DeckList]; startedAt: number }
 }
 
 export function newDeckId(): string {
@@ -1043,7 +1046,7 @@ export default function App() {
     keepSealedDeck(deck)
     startVsBot(mine, s.botDeck, s.cfg.clock, s.cfg.stepBot, s.cfg.difficulty, s.cfg.secondSeer)
     sealedReturnRef.current = true // leaving this game goes back to the deck, not the home page
-    setSession((cur) => (cur ? { ...cur, leaveLabel: '✎ Edit deck and play again' } : cur))
+    setSession((cur) => (cur ? { ...cur, leaveLabel: '✎ Edit deck and play again', matchup: undefined } : cur)) // sealed practice isn't constructed testing
   }
 
   function startVsBot(myDeck: DeckList, botDeck: DeckList, clock: ClockConfig | null = null, stepBot = false, difficulty: 'fast' | 'thinking' | 'claude' = 'fast', secondSeer = false) {
@@ -1064,6 +1067,7 @@ export default function App() {
       view: null,
       stepBot,
       botDifficulty: difficulty,
+      matchup: { decks: [myDeck, botDeck], startedAt: Date.now() },
       requestUndo: () => askLocalUndo('bot'), // asked first; the computer refuses only a take-back that would hide what was revealed
       onSaveReplay: saveReplay,
       onReportBug: reportBugLocal,
