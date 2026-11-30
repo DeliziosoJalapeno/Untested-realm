@@ -449,6 +449,7 @@ function GameInner({
   // desktop ☰ Menu (views, tools, help), the keyboard-shortcuts sheet (?) and Settings, in-game
   const [menuOpen, setMenuOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [fullscreen, toggleFullscreen] = useFullscreen()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [confirmEndTurn, setConfirmEndTurn] = useState(false) // ending with an untapped avatar asks first
   const [confirmKeep, setConfirmKeep] = useState(false) // keeping the opening hand asks first (mulligan doesn't)
@@ -646,10 +647,9 @@ function GameInner({
       const vw = vv?.width ?? window.innerWidth
       const vh = vv?.height ?? window.innerHeight
       const scale = vh / DESKTOP_DESIGN_H // fill height exactly (uniform) → also fills width via designW
-      // logical width that fills the viewport horizontally — but never wider than DESKTOP_MAX_ASPECT×
-      // the height: on an ultra-wide screen the outer parts are cropped (the centred canvas leaves the
-      // page background at the sides) instead of stretching the table across the whole monitor
-      const canvasW = Math.min(vw / scale, DESKTOP_DESIGN_H * DESKTOP_MAX_ASPECT)
+      // logical width that fills the viewport horizontally, however wide the monitor: past what the
+      // sidebar can use, the extra becomes table on both sides of a centred board (see tablePad)
+      const canvasW = vw / scale
       setUiScale(scale)
       setDesignW(canvasW)
       // The board gets all the vertical space not taken by the topbar/bars/hand, and all the
@@ -1686,6 +1686,7 @@ function GameInner({
         case 'backspace': h.onUndo(); break // undo (or request an undo online)
         case '?': setShortcutsOpen((v) => !v); break // the keyboard-shortcuts sheet
         case 'm': setMenuOpen((v) => !v); break // the ☰ Menu
+        case 'v': if (!mobile) toggleFullscreen(); break // full screen
         case 'enter': { // confirm: click the current on-screen confirm button, if enabled
           const root = gameRef.current
           if (!root) return
@@ -3433,6 +3434,12 @@ function GameInner({
     const name = el.getAttribute('data-card') ?? el.getAttribute('data-unitname') ?? (sid ? ((view.sites as any)[sid]?.name ?? null) : null)
     if (name) showHover(name)
   }
+
+  // DESKTOP columns: the board column is the board's own width (+ its scroll gutter); the sidebar takes
+  // the rest up to SIDEBAR_MAX, and anything past that pads the board column equally on both sides, so
+  // an ultra-wide monitor gets more table around a centred board instead of an endless sidebar.
+  const boardColW = GRID_W * (SQ_W + GAP) * boardScale + BOARD_SCROLL_GAP + SCROLLBAR_W
+  const tablePad = mobile ? 0 : Math.max(0, (designW - RAIL_W - boardColW - 2 * COL_GAP - SIDEBAR_MAX) / 2)
 
   return (
     <div ref={gameRef} className={`game mat-${playmat} ${mobile ? 'mobile' : 'scaled'} ${tableView && !mobile ? 'table-view' : ''} ${mobile && handOpen ? 'hand-open' : ''} ${mobile && logsOpen ? 'logs-open' : ''}`} onMouseLeave={() => showHover(null)} onPointerDown={tapPreview}
@@ -3447,7 +3454,8 @@ function GameInner({
             // board column = board width + a gap + a reserved scrollbar gutter (the column
             // scrolls vertically). The board is left-aligned in the column (see .boardscaler CSS)
             // so the gap sits between the board's right edge and the scrollbar.
-            gridTemplateColumns: `${RAIL_W}px ${GRID_W * (SQ_W + GAP) * boardScale + BOARD_SCROLL_GAP + SCROLLBAR_W}px 1fr`,
+            gridTemplateColumns: `${RAIL_W}px ${boardColW + 2 * tablePad}px 1fr`,
+            ['--table-pad' as any]: `${tablePad}px`,
             // exact board width, exposed so the player bars + hand row match the board and stop
             // where the grid stops (they'd otherwise stretch across the scroll gutter).
             ['--board-w' as any]: `${GRID_W * (SQ_W + GAP) * boardScale}px`,
@@ -3498,6 +3506,11 @@ function GameInner({
           <>
             <span className="spacer" />
             <button className="tb-help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" onClick={() => setShortcutsOpen(true)}>?</button>
+            {fullscreenSupported() && (
+              <button className={`tb-help tb-full ${fullscreen ? 'on' : ''}`} data-fullscreen aria-pressed={fullscreen}
+                title={fullscreen ? 'Leave full screen (V or Esc)' : 'Full screen: the game fills your monitor (V)'}
+                aria-label={fullscreen ? 'Leave full screen' : 'Full screen'} onClick={toggleFullscreen}>{fullscreen ? '🗗' : '⛶'}</button>
+            )}
             <button className={`tb-menu ${menuOpen ? 'open' : ''}`} data-menu-toggle aria-expanded={menuOpen} aria-haspopup="menu" title="Views, game tools, help and settings (M)" onClick={() => setMenuOpen((v) => !v)}>☰ Menu</button>
           </>
         ) : (
@@ -3560,6 +3573,11 @@ function GameInner({
           <div className="gamemenu" role="menu" aria-label="Game menu" onClick={(e) => { if ((e.target as HTMLElement).closest('button')) setMenuOpen(false) }}>
             <div className="gm-group">
               <div className="gm-head">View</div>
+              {fullscreenSupported() && (
+                <button role="menuitemcheckbox" aria-checked={fullscreen} className={fullscreen ? 'on' : ''} title="Full screen: the game fills your monitor (V)" onClick={toggleFullscreen}>
+                  <span className="gm-i">⛶</span><span className="gm-l">Full screen</span><kbd>V</kbd>
+                </button>
+              )}
               <button role="menuitemcheckbox" aria-checked={subView} className={subView ? 'on' : ''} title="Toggle subsurface view (S)" onClick={() => setSubView(!subView)}>
                 <span className="gm-i">⛏</span><span className="gm-l">Subsurface</span><kbd>S</kbd>
               </button>
@@ -5548,13 +5566,14 @@ const MOBILE_DESIGN_H = 400
 // (bigger/smaller, never reflowed). Keep in sync with `.game.scaled` in styles.css.
 const DESKTOP_DESIGN_W = 1600
 const DESKTOP_DESIGN_H = 900
-/** the desktop canvas is never wider than this × its height: a wider screen crops the outer parts */
-const DESKTOP_MAX_ASPECT = 2.2
 // Left action rail (square icon+label tiles, like the mobile left menu) and the right sidebar
 // (card preview + log). Both are kept compact so the central board gets the most room. A column
 // gap separates the rail from the board (and the board from the sidebar).
 const RAIL_W = 236 // the status column: both players' life, mana, thresholds and hands, plus Undo and End turn
 const SIDEBAR_MIN = 286
+/** the sidebar (card preview, matchup, log) grows with a wider screen up to this; past it the extra
+ *  width becomes table on both sides of the board */
+const SIDEBAR_MAX = 600
 const COL_GAP = 24
 // Width of the vertical scrollbar reserved inside the (scrollable) board column, so the board
 // stays flush and never triggers a HORIZONTAL scrollbar. BOARD_SCROLL_GAP is extra space placed
@@ -5568,7 +5587,9 @@ const BOARD_SCROLL_GAP = 22
 // a real browser with tabs/address-bar chrome) the board is height-limited, so this — not the
 // sidebar (a width lever) — is what controls its size there. Tuned so the board + bars + the
 // hand's top half fit the visible column and only the hand's lower half scrolls below the fold.
-const NONBOARD_V = 220
+// Measured (Nov 2026): topbar + opponent bar + margins above the board ≈ 135, your bar below ≈ 55, and
+// the top half of the hand ≈ 85 (it was 220, which left only ~30px of the hand on screen).
+const NONBOARD_V = 275
 /** How many columns to pack a crowded location into, so >6 co-located minions
  *  tile into a progressively smaller, non-overlapping grid instead of spilling
  *  over the square. Rows follow as ceil(n/cols) (grid-auto-rows: 1fr fills the
@@ -5833,7 +5854,7 @@ const SHORTCUTS: [string, string][] = [
   ['Esc', 'Decline an optional choice, or close the menu'], ['D', "Step through the computer's turn"],
   ['A', 'Your collection'], ['C', 'Your cemetery'], ['X', "Opponent's cemetery"],
   ['S', 'Subsurface view'], ['Q', 'What the symbols mean'], ['F', 'FAQ rulings view'], ['Z', 'Subtype view (←/→ to cycle)'],
-  ['E', 'Editor'], ['M', 'Menu'], ['?', 'This list'], ['+ / −', 'Zoom the board'], ['0', 'Reset zoom'], ['↑ ↓ ← →', 'Pan a zoomed board'],
+  ['E', 'Editor'], ['M', 'Menu'], ['V', 'Full screen'], ['?', 'This list'], ['+ / −', 'Zoom the board'], ['0', 'Reset zoom'], ['↑ ↓ ← →', 'Pan a zoomed board'],
 ]
 function ShortcutsSheet({ onClose }: { onClose: () => void }) {
   return (
@@ -7961,4 +7982,26 @@ function unitActions(st: any, view: PlayerView, me: PlayerId, mode: Mode, setMod
       })()}
     </div>
   )
+}
+
+/** The browser's Fullscreen API: [is the game full screen, toggle]. Esc (the browser's own) also leaves
+ *  it, so the state follows `fullscreenchange` rather than the button. The layout refits by itself:
+ *  entering full screen is a viewport resize. */
+export function fullscreenSupported(): boolean {
+  return typeof document !== 'undefined' && !!document.documentElement?.requestFullscreen && document.fullscreenEnabled !== false
+}
+function useFullscreen(): [boolean, () => void] {
+  const [on, setOn] = useState(() => typeof document !== 'undefined' && !!document.fullscreenElement)
+  useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  const toggle = useCallback(() => {
+    try {
+      if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {})
+      else void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
+    } catch { /* not allowed here (an iframe without permission): nothing happens */ }
+  }, [])
+  return [on, toggle]
 }

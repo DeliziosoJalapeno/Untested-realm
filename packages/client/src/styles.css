@@ -3387,3 +3387,9 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 /* the bars beside the board drop what the status column shows */
 .game.scaled .playerbar :is(.bar-life, .bar-mana, .barthresh, .deckcount, .medallion, .handbacks) { display: none !important; }
 .game.scaled .manawidget { display: none; }
+
+/* FULL SCREEN and wide monitors: the board column is padded equally on both sides (--table-pad, set
+   when the screen is wider than the sidebar can use), so the board sits centred on a wider table */
+.game.scaled > .table { padding-left: var(--table-pad, 0px); }
+.topbar .tb-full { font-size: 16px; line-height: 1; }
+.topbar .tb-full.on { border-color: #c79a52; color: #f3dfb5; }
