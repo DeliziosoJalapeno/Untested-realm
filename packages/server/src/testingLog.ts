@@ -26,6 +26,8 @@ export interface TestGame {
   notes?: string
   /** logged by Realmforge itself at the end of a game against the computer */
   auto?: boolean
+  /** voided: kept in the history (with the reason) but left out of every record and target */
+  void?: string
 }
 
 export interface FocusDeck { deck: string; archetype: string; role: 'primary' | 'secondary' | 'experiment' }
@@ -59,6 +61,8 @@ export function sanitizeGame(g: unknown): TestGame | null {
   const notes = str(o.notes, 500)
   if (notes) out.notes = notes
   if (o.auto === true) out.auto = true
+  const v = str(o.void, 80)
+  if (v) out.void = v
   return out
 }
 

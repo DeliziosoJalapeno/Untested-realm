@@ -3,7 +3,7 @@ import type { DeckList } from '@sorcery/shared'
 import * as auth from '../auth'
 import { evaluateDeck, type MetaEvaluation, type MetaReport } from '../metaReport'
 import {
-  addGame, autoLogOn, blended, classifyDecks, deleteGame, emptyRec, add, liveGames, loadLog, matrix, onLogChange, setAutoLog, setFocus, syncLog, toCsv, VENUE_LABEL, winRate, wilson,
+  addGame, autoLogOn, blended, classifyDecks, countedGames, deleteGame, voidGame, emptyRec, add, liveGames, loadLog, matrix, onLogChange, setAutoLog, setFocus, syncLog, toCsv, VENUE_LABEL, winRate, wilson,
   type FocusDeck, type FocusRole, type Record3, type TestGame, type TestingLog, type Venue,
 } from '../testingLog'
 
@@ -39,7 +39,8 @@ export default function TestingLogTab({ r, options }: { r: MetaReport; options: 
     if (!auth.isSignedIn()) return
     syncLog().then((l) => { setLog(l); setSync('ok') }, () => setSync('idle'))
   }, [])
-  const games = useMemo(() => liveGames(log).sort((a, b) => b.at - a.at), [log])
+  const history = useMemo(() => liveGames(log).sort((a, b) => b.at - a.at), [log])
+  const games = useMemo(() => countedGames(history), [history])
   // what Meta Lab thinks of each matchup, by archetype name
   const estimate = useMemo(() => {
     const m = new Map<string, number>()
@@ -51,7 +52,7 @@ export default function TestingLogTab({ r, options }: { r: MetaReport; options: 
   return (
     <div className="ml-grid">
       <p className="ml-fresh">
-        {games.length} games logged
+        {games.length} games counted{history.length > games.length && <> ({history.length - games.length} voided)</>}
         {sync === 'off' && <> · kept in this browser only (sign in on the home screen to keep it on your account)</>}
         {sync === 'syncing' && <> · syncing with your account…</>}
         {sync === 'ok' && <> · synced with your account</>}
@@ -60,7 +61,7 @@ export default function TestingLogTab({ r, options }: { r: MetaReport; options: 
       <Plan log={log} games={games} options={options} r={r} estimate={estimate} />
       <LogForm options={options} oppChoices={oppChoices} focus={log.focus} />
       <Records games={games} estimate={estimate} />
-      <History games={games} />
+      <History games={history} />
     </div>
   )
 }
@@ -325,6 +326,23 @@ function Records({ games, estimate }: { games: TestGame[]; estimate: Map<string,
   )
 }
 
+const VOID_REASONS = ['Engine bug', 'Misclick or misplay of the interface', 'Not a real test (goldfish, concession)', 'Wrong deck logged']
+
+/** Void with a reason: the game stays in the history but leaves every record and target. */
+function VoidButton({ id }: { id: string }) {
+  const [open, setOpen] = useState(false)
+  if (!open) return <button title="Keep this game in the history but stop counting it" onClick={() => setOpen(true)}>Void</button>
+  return (
+    <span className="ml-voidpick">
+      <select autoFocus aria-label="Why void this game" defaultValue="" onChange={(e) => { if (e.target.value) { voidGame(id, e.target.value); setOpen(false) } }}>
+        <option value="" disabled>Why?</option>
+        {VOID_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+      </select>
+      <button onClick={() => setOpen(false)}>Cancel</button>
+    </span>
+  )
+}
+
 function History({ games }: { games: TestGame[] }) {
   const [all, setAll] = useState(false)
   const [csv, setCsv] = useState<string | null>(null)
@@ -344,6 +362,7 @@ function History({ games }: { games: TestGame[] }) {
         <h3 style={{ margin: 0 }}>Game history</h3>
         {games.length > 0 && <button onClick={download}>Export CSV</button>}
       </div>
+      {games.length > 0 && <p className="ml-muted">Void a game that shouldn't count (an engine bug, a misclick): it stays here, marked, but leaves your records and targets. Restore brings it back.</p>}
       {!games.length ? (
         <p className="ml-muted">No games yet. Log one above, or play a game against the computer: it's logged when it ends.</p>
       ) : (
@@ -352,15 +371,20 @@ function History({ games }: { games: TestGame[] }) {
             <thead><tr><th>Date</th><th>My deck</th><th>Against</th><th>Result</th><th>Play/draw</th><th>Where</th><th>Notes</th><th /></tr></thead>
             <tbody>
               {shown.map((g) => (
-                <tr key={g.id}>
-                  <td>{new Date(g.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td>
+                <tr key={g.id} className={g.void ? 'ml-void' : ''}>
+                  <td>{new Date(g.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{g.void && <><br /><span className="ml-chip warn small">void</span></>}</td>
                   <td>{g.myDeck}<br /><small>{g.myArchetype}</small></td>
                   <td>{g.oppArchetype}{g.oppDeck && <><br /><small>{g.oppDeck}</small></>}</td>
                   <td className={g.result === 'W' ? 'ml-good' : g.result === 'L' ? 'ml-bad' : ''}><b>{g.result === 'W' ? 'Win' : g.result === 'L' ? 'Loss' : 'Draw'}</b></td>
                   <td>{g.onPlay == null ? '–' : g.onPlay ? 'Play' : 'Draw'}</td>
                   <td>{VENUE_LABEL[g.venue]}{g.auto && <small> (auto)</small>}</td>
-                  <td className="ml-notes">{g.notes ?? ''}</td>
-                  <td><button className="danger" title="Delete this game" aria-label={`Delete the game on ${new Date(g.at).toLocaleDateString()}`} onClick={() => deleteGame(g.id)}>🗑</button></td>
+                  <td className="ml-notes">{g.void && <><b>Voided: {g.void}</b><br /></>}{g.notes ?? ''}</td>
+                  <td className="ml-acts">
+                    {g.void
+                      ? <button title="Count this game again" onClick={() => voidGame(g.id, '')}>Restore</button>
+                      : <VoidButton id={g.id} />}
+                    <button className="danger" title="Delete this game" aria-label={`Delete the game on ${new Date(g.at).toLocaleDateString()}`} onClick={() => deleteGame(g.id)}>🗑</button>
+                  </td>
                 </tr>
               ))}
             </tbody>

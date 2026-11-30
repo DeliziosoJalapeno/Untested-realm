@@ -619,6 +619,22 @@ describe('Slide', () => {
     giveMana(g, 0, 5)
     expect(actFail(g, 0, { t: 'castSpell', cardId: cid, casterId: g.players[0].avatarUnitId, targets: [foe.id] })).toBeTruthy()
   })
+
+  it('draws a spell even when nothing slides: no unit chosen, or a unit with nowhere to go', () => {
+    const g = board()
+    fillSites(g)
+    const ally = summonCard(g, 0, 'Wild Boars', GRID_W - 1, 1) // already at the east edge
+    const before = { spells: g.players[0].spellbook.length, hand: g.players[0].hand.length }
+    castMagic(g, 0, 'Slide', { targets: [] }) // "Draw a spell" isn't conditional on sliding anything
+    settlePrompts(g)
+    expect(g.players[0].spellbook.length).toBe(before.spells - 1)
+    expect(g.players[0].hand.length).toBe(before.hand + 1) // Slide left the hand, the drawn spell joined it
+    const spells = g.players[0].spellbook.length
+    castMagic(g, 0, 'Slide', { targets: [ally.id] })
+    answer(g, 'e') // blocked by the edge: it stays put
+    expect([g.units[ally.id].x, g.units[ally.id].y]).toEqual([GRID_W - 1, 1])
+    expect(g.players[0].spellbook.length).toBe(spells - 1)
+  })
 })
 
 describe('Bearserker', () => {

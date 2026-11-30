@@ -43,7 +43,7 @@ describe('testing log', () => {
     expect(wilson(r)![0]).toBeLessThan(0.5)
     expect(blended(r, 0.63)).toBeCloseTo((0.63 * 6 + 1) / 8)
     const csv = toCsv(games)
-    expect(csv.split('\n')[0]).toBe('date,my_deck,my_archetype,opponent_archetype,opponent_deck,result,on_play,venue,notes')
+    expect(csv.split('\n')[0]).toBe('date,my_deck,my_archetype,opponent_archetype,opponent_deck,result,on_play,venue,notes,void')
     expect(csv).toContain('"mull to 6, ""close"""')
   })
 
@@ -94,6 +94,24 @@ describe('Testing tab', () => {
     fireEvent.click(within(history).getByTitle('Delete this game'))
     await waitFor(() => expect(within(screen.getByText('Game history').closest('section')!).queryByText('Loss')).toBeNull())
     expect(liveGames(loadLog())).toHaveLength(0)
+  })
+
+  it('voids a game: it stays in the history, marked, but leaves the records; Restore brings it back', async () => {
+    stubClassify()
+    render(<TestingLogTab r={REPORT} options={options} />)
+    addGame({ at: Date.now(), myDeck: 'Bone Tide', myArchetype: 'Air/Water Necromancer', oppArchetype: 'Fire Necromancer', result: 'L', venue: 'realmforge-bot', auto: true })
+    const section = () => screen.getByText('Game history').closest('section')!
+    await waitFor(() => expect(within(section()).getByText('Bone Tide')).toBeTruthy())
+    expect(screen.getByText('Tested with × against')).toBeTruthy()
+    fireEvent.click(within(section()).getByRole('button', { name: 'Void' }))
+    fireEvent.change(within(section()).getByLabelText('Why void this game'), { target: { value: 'Engine bug' } })
+    await waitFor(() => expect(within(section()).getByText(/Voided: Engine bug/)).toBeTruthy())
+    expect(screen.queryByText('Tested with × against')).toBeNull() // no counted games left
+    expect(screen.getByText(/0 games counted \(1 voided\)/)).toBeTruthy()
+    expect(loadLog().games[0].void).toBe('Engine bug')
+    fireEvent.click(within(section()).getByRole('button', { name: 'Restore' }))
+    await waitFor(() => expect(screen.getByText('Tested with × against')).toBeTruthy())
+    expect(loadLog().games[0].void).toBeUndefined()
   })
 
   it('reloads games added elsewhere in the app (the automatic log)', async () => {

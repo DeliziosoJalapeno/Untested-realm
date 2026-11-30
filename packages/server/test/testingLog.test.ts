@@ -24,6 +24,15 @@ describe('testing log', () => {
     expect(m.games.find((x) => x.id === 'game-ccc')!.deleted).toBe(true)
   })
 
+  it('keeps a void reason through sanitize and merge, and a restore clears it', () => {
+    expect(sanitizeGame({ ...g('game-v01', 2), void: 'Engine bug' })!.void).toBe('Engine bug')
+    const voided = sanitizeLog({ games: [{ ...g('game-v01', 5), void: 'Engine bug' }] })
+    const old = sanitizeLog({ games: [g('game-v01', 2)] })
+    expect(mergeLogs(old, voided).games[0].void).toBe('Engine bug')
+    const restored = sanitizeLog({ games: [g('game-v01', 9)] })
+    expect(mergeLogs(voided, restored).games[0].void).toBeUndefined()
+  })
+
   it('keeps the newest focus-deck plan', () => {
     const a = sanitizeLog({ games: [], focus: [{ deck: 'Bone Tide', archetype: 'Air/Water Necromancer', role: 'primary' }], focusUpdatedAt: 10 })
     const b = sanitizeLog({ games: [], focus: [{ deck: 'Fire Necromancer', archetype: 'Fire Necromancer', role: 'primary' }], focusUpdatedAt: 20 })

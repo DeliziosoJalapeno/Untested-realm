@@ -3060,3 +3060,7 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .ml-recmx td.mirror small { color: #6f7695; }
 .ml-notes { max-width: 260px; font-size: 12px; color: #c9cbd6; }
 .ml-csv { width: 100%; margin-top: 8px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.ml-void td { opacity: .55; }
+.ml-void td:first-child, .ml-void td.ml-acts { opacity: 1; }
+.ml-acts { white-space: nowrap; }
+.ml-voidpick { display: inline-flex; gap: 4px; align-items: center; }

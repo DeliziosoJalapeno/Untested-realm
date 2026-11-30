@@ -7,6 +7,8 @@ import type { GameState, Step, UnitState } from '../../../engine/types'
 // 'Slide an ally or disabled enemy as far as possible in a cardinal direction. Draw a spell.'
 // Sliding is forced movement: the unit stays in its region (FAQ: it can't be pushed into the void) and
 // stops at the edge of that region or before a site it may not enter.
+// "Draw a spell" is its own sentence, not "if you do": the draw happens whether or not anything slides,
+// so the slide is optional (upTo) and casting Slide with no unit chosen still draws.
 const DIRS: Record<string, { dx: number; dy: number }> = { n: { dx: 0, dy: 1 }, s: { dx: 0, dy: -1 }, e: { dx: 1, dy: 0 }, w: { dx: -1, dy: 0 } }
 
 function slideEnd(state: GameState, unit: UnitState, dir: string): Step {
@@ -32,7 +34,7 @@ function slideEnd(state: GameState, unit: UnitState, dir: string): Step {
 
 registerScript('Slide', {
   targets: [{
-    what: 'unit', count: 1, targeted: false, label: 'an ally or a disabled enemy',
+    what: 'unit', count: 1, upTo: true, targeted: false, label: 'an ally or a disabled enemy (optional)',
     filter: (state, cand, source) => cand.controller === source.controller || (!cand.isAvatar && isDisabled(state, cand)),
   }],
   onCast: (ctx) => {

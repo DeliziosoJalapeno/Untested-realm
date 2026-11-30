@@ -24,6 +24,8 @@ export interface TestGame {
   venue: Venue
   notes?: string
   auto?: boolean
+  /** voided: kept in the history (with the reason) but left out of every record and target */
+  void?: string
 }
 
 export type FocusRole = 'primary' | 'secondary' | 'experiment'
@@ -105,11 +107,18 @@ export function updateGame(id: string, patch: Partial<TestGame>) {
 /** Deletion keeps a tombstone so another device's copy doesn't bring the game back. */
 export function deleteGame(id: string) { updateGame(id, { deleted: true }) }
 
+/** Void a game (an engine bug, a misclick, a game that didn't count): it stays in the history but leaves
+ *  every record. An empty reason restores it. */
+export function voidGame(id: string, reason: string) { updateGame(id, { void: reason || undefined }) }
+
 export function setFocus(focus: FocusDeck[]) {
   save({ ...loadLog(), focus, focusUpdatedAt: Date.now() })
 }
 
+/** every game still in the history (voided ones included) */
 export const liveGames = (log: TestingLog) => log.games.filter((g) => !g.deleted)
+/** the games that count toward records, targets and blends */
+export const countedGames = (games: TestGame[]) => games.filter((g) => !g.void)
 
 // ---- automatic logging of games against the computer ----
 
@@ -176,8 +185,8 @@ export function matrix(games: TestGame[], key: (g: TestGame) => string = (g) => 
 }
 
 export function toCsv(games: TestGame[]): string {
-  const cols = ['date', 'my_deck', 'my_archetype', 'opponent_archetype', 'opponent_deck', 'result', 'on_play', 'venue', 'notes'] as const
+  const cols = ['date', 'my_deck', 'my_archetype', 'opponent_archetype', 'opponent_deck', 'result', 'on_play', 'venue', 'notes', 'void'] as const
   const q = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-  const rows = games.map((g) => [new Date(g.at).toISOString().slice(0, 10), g.myDeck, g.myArchetype, g.oppArchetype, g.oppDeck ?? '', g.result, g.onPlay == null ? '' : g.onPlay ? 'play' : 'draw', g.venue, g.notes ?? ''].map(q).join(','))
+  const rows = games.map((g) => [new Date(g.at).toISOString().slice(0, 10), g.myDeck, g.myArchetype, g.oppArchetype, g.oppDeck ?? '', g.result, g.onPlay == null ? '' : g.onPlay ? 'play' : 'draw', g.venue, g.notes ?? '', g.void ?? ''].map(q).join(','))
   return [cols.join(','), ...rows].join('\n') + '\n'
 }
