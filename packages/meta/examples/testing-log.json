@@ -1,0 +1,13 @@
+{
+  "_doc": "The team's own practice games. tier 'testing' keeps them out of field presence; they count toward matchups at matchWeights.testing.",
+  "event": { "name": "Team testing week 1 (example)", "date": "2026-11-29", "tier": "testing" },
+  "entries": [
+    { "player": "Our Necro", "deck": "https://sorcerycard.io/deck/necromancer-by-andrew-c-774" },
+    { "player": "Gauntlet Archimago", "deck": "https://sorcerycard.io/deck/archimago-by-matt-f-773" }
+  ],
+  "matches": [
+    { "round": 1, "a": "Our Necro", "b": "Gauntlet Archimago", "result": "A" },
+    { "round": 2, "a": "Our Necro", "b": "Gauntlet Archimago", "result": "B" },
+    { "round": 3, "a": "Our Necro", "b": "Gauntlet Archimago", "result": "A" }
+  ]
+}

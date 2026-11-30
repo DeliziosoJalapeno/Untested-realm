@@ -1,0 +1,9 @@
+{
+  "_doc": "Team settings for the Meta Lab. See packages/meta/README.md. Paths in candidates[].deck are relative to this folder.",
+  "targetEvent": { "name": "Next Pro Tour", "date": null, "format": "constructed" },
+  "halfLifeDays": 28,
+  "windowDays": 150,
+  "recentDays": 30,
+  "testingHours": 40,
+  "candidates": []
+}

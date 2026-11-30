@@ -1,0 +1,4 @@
+{
+  "_doc": "Corrections to the automatic threat/answer roles. Roles: airborne, artifact, aura, evasive, big, swarm, graveyard, burn (threats); anti_air, art_removal, aura_removal, hard_removal, sweeper, grave_hate, lifegain, evasion_hate (answers).",
+  "cards": {}
+}

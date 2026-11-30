@@ -53,6 +53,7 @@ A TypeScript monorepo (npm workspaces):
 | `@sorcery/shared` | The rules engine + all card scripts. Pure, deterministic, no I/O. The bot's evaluation heuristic and legal-move generator live in `src/bot`. |
 | `@sorcery/client` | The React + Vite front end (board, deck builder, all UI) and the search bot.                 |
 | `@sorcery/server` | Node HTTP + WebSocket server; accounts and persistence via `node:sqlite`.                    |
+| `@sorcery/meta`   | **Meta Lab**: tournament, decklist, online-stats and article aggregation, plus metagame analysis (projected field, matchups, holes in the meta, testing plan). See [packages/meta/README.md](packages/meta/README.md). |
 
 Card scripts live in `packages/shared/src/cards/scripts/`: **one file per card** in `gen/`,
 with shared helpers in `multi-card-utils/` (one logical function per file). The card index

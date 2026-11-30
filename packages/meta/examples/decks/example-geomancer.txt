@@ -1,0 +1,13 @@
+// Paste a list in this format: "<copies> <card>", with optional section headers.
+Avatar
+Geomancer
+
+Spellbook
+4 Rolling Boulder
+3 Firebolts
+
+Atlas
+4 Arid Desert
+
+Sideboard
+1 Detonate

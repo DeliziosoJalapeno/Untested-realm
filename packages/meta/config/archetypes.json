@@ -1,0 +1,4 @@
+{
+  "_doc": "Named archetypes. Checked in order before the default '<elements> <avatar>' grouping. Fields: name, avatar, elements (all required), requires (all cards), any + minAny (at least N of these cards).",
+  "archetypes": []
+}

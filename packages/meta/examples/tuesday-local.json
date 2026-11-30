@@ -1,0 +1,22 @@
+{
+  "event": { "name": "Tuesday Constructed (example)", "date": "2026-11-24", "tier": "local", "players": 6 },
+  "entries": [
+    { "player": "Ana", "placement": 1, "record": "3-0", "deck": "https://sorcerycard.io/deck/necromancer-by-andrew-c-774" },
+    { "player": "Ben", "placement": 2, "record": "2-1", "deck": "https://sorcerycard.io/deck/archimago-by-matt-f-773" },
+    { "player": "Cy",  "placement": 3, "record": "2-1", "deck": "decks/example-geomancer.txt" },
+    { "player": "Dee", "placement": 4, "record": "1-2", "deck": "https://sorcerycard.io/deck/imposter-by-tristan-h-775" },
+    { "player": "Eli", "placement": 5, "record": "1-2", "deck": "https://sorcerycard.io/deck/witch-by-joseph-f-776" },
+    { "player": "Fay", "placement": 6, "record": "0-3", "deck": "https://sorcerycard.io/deck/seer-by-will-i-777" }
+  ],
+  "matches": [
+    { "round": 1, "a": "Ana", "b": "Fay", "result": "A" },
+    { "round": 1, "a": "Ben", "b": "Eli", "result": "A" },
+    { "round": 1, "a": "Cy",  "b": "Dee", "result": "A" },
+    { "round": 2, "a": "Ana", "b": "Ben", "result": "A" },
+    { "round": 2, "a": "Cy",  "b": "Eli", "result": "B" },
+    { "round": 2, "a": "Dee", "b": "Fay", "result": "A" },
+    { "round": 3, "a": "Ana", "b": "Cy",  "result": "A" },
+    { "round": 3, "a": "Ben", "b": "Dee", "result": "A" },
+    { "round": 3, "a": "Eli", "b": "Fay", "result": "B" }
+  ]
+}

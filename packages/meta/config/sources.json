@@ -1,0 +1,10 @@
+{
+  "_doc": "Extra sources and tier rules. tierRules.byName are case-insensitive regexes checked before the built-in rules. articles.feeds are RSS/Atom feeds; filter keeps only items whose title/summary match. pages are single articles to read.",
+  "tierRules": {
+    "byName": []
+  },
+  "articles": {
+    "feeds": [],
+    "pages": []
+  }
+}

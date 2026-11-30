@@ -1,0 +1,68 @@
+# Meta Lab: daily tournament + article sync and report.
+# Reads the store from the `meta-data` branch, pulls anything new from the sources (packages/meta/src/sources),
+# rebuilds the report (brief.md, dashboard.html, report.json) and commits store + report back to `meta-data`.
+# It never commits to main, so the daily run doesn't redeploy the game. Start it by hand from the Actions tab
+# to refresh before a testing session.
+name: Meta Lab
+on:
+  schedule:
+    - cron: '17 9 * * *' # daily, after most weekend/evening results have been posted in the Americas and Europe
+  workflow_dispatch:
+    inputs:
+      pages:
+        description: 'Listing pages to walk (1 page = 20 events)'
+        default: '12'
+permissions:
+  contents: write
+concurrency:
+  group: meta-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Restore the HTTP cache (decklists never change; spare the sites the refetch)
+        uses: actions/cache@v4
+        with:
+          path: .cache/meta
+          key: meta-http-${{ github.run_id }}
+          restore-keys: meta-http-
+      - name: Load the store from the meta-data branch
+        run: |
+          if git fetch --depth=1 origin meta-data 2>/dev/null && git cat-file -e FETCH_HEAD:packages/meta/data/store.json 2>/dev/null; then
+            git show FETCH_HEAD:packages/meta/data/store.json > packages/meta/data/store.json
+            echo "Loaded store from meta-data."
+          else
+            echo "No meta-data branch yet: starting from the store on main."
+          fi
+      - name: Sync sources
+        run: npm run meta -- sync --pages "${{ inputs.pages || '12' }}"
+      - name: Build report
+        run: |
+          npm run meta -- report --out packages/meta/out
+          npm run meta -- status | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '' >> "$GITHUB_STEP_SUMMARY"
+          head -n 40 packages/meta/out/brief.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit to meta-data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/publish && cp packages/meta/data/store.json packages/meta/out/* /tmp/publish/
+          if git fetch --depth=1 origin meta-data 2>/dev/null; then git worktree add /tmp/md FETCH_HEAD; else git worktree add --detach /tmp/md && (cd /tmp/md && git checkout --orphan meta-data && git rm -rfq .); fi
+          cd /tmp/md
+          mkdir -p packages/meta/data packages/meta/out
+          cp /tmp/publish/store.json packages/meta/data/store.json
+          cp /tmp/publish/brief.md /tmp/publish/dashboard.html /tmp/publish/report.json packages/meta/out/
+          git add packages/meta
+          if git diff --cached --quiet; then echo "No changes."; exit 0; fi
+          git commit -m "Meta Lab: $(node -p "const r=require('./packages/meta/out/report.json'); r.asOf+' — '+r.totals.events+' events, '+r.totals.decks+' decks'")"
+          git push origin HEAD:meta-data
