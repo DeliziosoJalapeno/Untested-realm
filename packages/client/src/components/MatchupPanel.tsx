@@ -27,10 +27,11 @@ function useLog(): TestingLog {
   return log
 }
 
-export function MatchupPanel({ mine, theirs }: { mine: DeckList; theirs: DeckList }) {
+/** `compact` (phones): starts collapsed so the log keeps its room */
+export function MatchupPanel({ mine, theirs, compact = false }: { mine: DeckList; theirs: DeckList; compact?: boolean }) {
   const [names, setNames] = useState<[string, string] | null>(null)
   const [report, setReport] = useState<MetaReport | null | undefined>(undefined)
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(!compact)
   const log = useLog()
   useEffect(() => {
     let live = true

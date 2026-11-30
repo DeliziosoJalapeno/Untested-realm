@@ -24,6 +24,9 @@ afterEach(() => {
 /** open the ✎ Editor overlay (idempotent: the panel now stays open across placements). */
 function openJudge(h: GameHarness) {
   if (h.container.querySelector('.judgepanel')) return // already open — toggling would close it
+  // the Editor lives in the ☰ Menu on desktop: open it first
+  const menu = h.container.querySelector('[data-menu-toggle]') as HTMLElement | null
+  if (menu && !h.container.querySelector('.gamemenu')) { h.click(menu); h.rerender() }
   const btn = [...h.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Editor'))!
   expect(btn, 'the ✎ Editor toggle button should render').toBeTruthy()
   h.click(btn)

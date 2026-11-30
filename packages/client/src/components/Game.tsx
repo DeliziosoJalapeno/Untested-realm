@@ -4864,7 +4864,7 @@ function GameInner({
           <BotRecap trail={trail} playing={view.activePlayer === botControl?.botSeat} hidden={!trailShown}
             onToggle={() => setTrailHiddenFor(trailShown ? trail.turn : null)} onPick={setHover} />
         )}
-        {session.matchup && <MatchupPanel mine={session.matchup.decks[0]} theirs={session.matchup.decks[1]} />}
+        {session.matchup && <MatchupPanel mine={session.matchup.decks[0]} theirs={session.matchup.decks[1]} compact={mobile} />}
         <GameLog log={view.log} tail={40} onPick={setHover} />
       </aside>
 

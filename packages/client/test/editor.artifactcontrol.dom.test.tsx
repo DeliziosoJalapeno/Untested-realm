@@ -9,6 +9,9 @@ afterEach(() => { active?.unmount(); active = null })
 
 function openEditor(h: GameHarness) {
   if (h.container.querySelector('.judgepanel')) return
+  // the Editor lives in the ☰ Menu on desktop: open it first
+  const menu = h.container.querySelector('[data-menu-toggle]') as HTMLElement | null
+  if (menu && !h.container.querySelector('.gamemenu')) { h.click(menu); h.rerender() }
   const btn = [...h.container.querySelectorAll('button')].find((b) => b.textContent?.includes('Editor'))!
   h.click(btn); h.rerender()
 }

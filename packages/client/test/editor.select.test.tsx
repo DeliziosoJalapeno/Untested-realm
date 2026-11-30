@@ -38,7 +38,8 @@ describe('Editor lets you select any unit (either player, any turn)', () => {
     h.click(chip()); h.rerender()
     expect(chip().classList.contains('selected'), 'enemy not selectable in normal play').toBe(false)
 
-    // open the Editor, then click the same enemy unit → now it selects for editing
+    // open the Editor (in the ☰ Menu on desktop), then click the same enemy unit → now it selects for editing
+    h.click(h.container.querySelector('[data-menu-toggle]') as HTMLElement); h.rerender()
     h.click(editorToggle(h.container)); h.rerender()
     h.click(chip()); h.rerender()
     expect(chip().classList.contains('selected'), 'enemy selectable with the Editor open').toBe(true)
