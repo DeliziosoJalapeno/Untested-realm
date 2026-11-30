@@ -26,6 +26,8 @@ export interface TestGame {
   auto?: boolean
   /** voided: kept in the history (with the reason) but left out of every record and target */
   void?: string
+  /** changed by hand after it was logged */
+  edited?: boolean
 }
 
 export type FocusRole = 'primary' | 'secondary' | 'experiment'

@@ -28,6 +28,8 @@ export interface TestGame {
   auto?: boolean
   /** voided: kept in the history (with the reason) but left out of every record and target */
   void?: string
+  /** changed by hand after it was logged */
+  edited?: boolean
 }
 
 export interface FocusDeck { deck: string; archetype: string; role: 'primary' | 'secondary' | 'experiment' }
@@ -61,6 +63,7 @@ export function sanitizeGame(g: unknown): TestGame | null {
   const notes = str(o.notes, 500)
   if (notes) out.notes = notes
   if (o.auto === true) out.auto = true
+  if (o.edited === true) out.edited = true
   const v = str(o.void, 80)
   if (v) out.void = v
   return out

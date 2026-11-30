@@ -3064,3 +3064,5 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .ml-void td:first-child, .ml-void td.ml-acts { opacity: 1; }
 .ml-acts { white-space: nowrap; }
 .ml-voidpick { display: inline-flex; gap: 4px; align-items: center; }
+.ml-editing > td { background: #1d2234; }
+.ml-editor { padding: 6px 2px; }

@@ -3,7 +3,7 @@ import type { DeckList } from '@sorcery/shared'
 import * as auth from '../auth'
 import { evaluateDeck, type MetaEvaluation, type MetaReport } from '../metaReport'
 import {
-  addGame, autoLogOn, blended, classifyDecks, countedGames, deleteGame, voidGame, emptyRec, add, liveGames, loadLog, matrix, onLogChange, setAutoLog, setFocus, syncLog, toCsv, VENUE_LABEL, winRate, wilson,
+  addGame, autoLogOn, blended, classifyDecks, countedGames, deleteGame, updateGame, voidGame, emptyRec, add, liveGames, loadLog, matrix, onLogChange, setAutoLog, setFocus, syncLog, toCsv, VENUE_LABEL, winRate, wilson,
   type FocusDeck, type FocusRole, type Record3, type TestGame, type TestingLog, type Venue,
 } from '../testingLog'
 
@@ -61,7 +61,7 @@ export default function TestingLogTab({ r, options }: { r: MetaReport; options: 
       <Plan log={log} games={games} options={options} r={r} estimate={estimate} />
       <LogForm options={options} oppChoices={oppChoices} focus={log.focus} />
       <Records games={games} estimate={estimate} />
-      <History games={history} />
+      <History games={history} options={options} oppChoices={oppChoices} />
     </div>
   )
 }
@@ -194,71 +194,107 @@ function FocusCard({ f, games, option, r, estimate }: { f: FocusDeck; games: Tes
 
 // ---------------------------------------------------------------- logging
 
+// ---------------------------------------------------------------- logging and editing
+
+/** The fields of one game, as the forms hold them. */
+interface Fields {
+  mine: string
+  opp: string
+  oppOther: string
+  oppDeck: string
+  result: 'W' | 'L' | 'D'
+  onPlay: '' | 'play' | 'draw'
+  venue: Venue
+  date: string
+  notes: string
+}
+
+const localDate = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
+function fieldsOf(g: TestGame, oppChoices: string[]): Fields {
+  const known = oppChoices.includes(g.oppArchetype)
+  return {
+    mine: g.myDeck, opp: known ? g.oppArchetype : '__other', oppOther: known ? '' : g.oppArchetype, oppDeck: g.oppDeck ?? '',
+    result: g.result, onPlay: g.onPlay == null ? '' : g.onPlay ? 'play' : 'draw', venue: g.venue, date: localDate(g.at), notes: g.notes ?? '',
+  }
+}
+
+/** The inputs shared by "Log a game" and the history's editor. `idp` keeps element ids unique. */
+function GameFields({ v, set, options, oppChoices, idp, extraDeck }: {
+  v: Fields; set: (patch: Partial<Fields>) => void; options: DeckOption[]; oppChoices: string[]; idp: string
+  /** a deck the game names that is no longer among your decks: kept as a choice so editing doesn't lose it */
+  extraDeck?: string
+}) {
+  const groups = [...new Set(options.map((o) => o.group))]
+  return (
+    <>
+      <label>My deck
+        <select id={`${idp}-mine`} value={v.mine} onChange={(e) => set({ mine: e.target.value })}>
+          {extraDeck && <option value={extraDeck}>{extraDeck} (no longer in your decks)</option>}
+          {groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map((o) => <option key={o.id} value={o.deck.name}>{o.label}</option>)}</optgroup>)}
+        </select>
+      </label>
+      <label>Against
+        <select id={`${idp}-opp`} value={v.opp} onChange={(e) => set({ opp: e.target.value })}>
+          {oppChoices.map((n) => <option key={n} value={n}>{n}</option>)}
+          <option value="__other">Other…</option>
+        </select>
+      </label>
+      {v.opp === '__other' && <label>Archetype<input id={`${idp}-opp-other`} value={v.oppOther} onChange={(e) => set({ oppOther: e.target.value })} placeholder="e.g. Earth/Water Sorcerer" maxLength={60} /></label>}
+      <label>Their list (optional)<input id={`${idp}-oppdeck`} value={v.oppDeck} onChange={(e) => set({ oppDeck: e.target.value })} placeholder="name or link" maxLength={80} /></label>
+      <fieldset className="ml-seg"><legend>Result</legend>
+        {(['W', 'L', 'D'] as const).map((x) => <button type="button" key={x} aria-pressed={v.result === x} className={v.result === x ? 'selected' : ''} onClick={() => set({ result: x })}>{x === 'W' ? 'Win' : x === 'L' ? 'Loss' : 'Draw'}</button>)}
+      </fieldset>
+      <fieldset className="ml-seg"><legend>I was</legend>
+        {(['play', 'draw', ''] as const).map((x) => <button type="button" key={x || 'unk'} aria-pressed={v.onPlay === x} className={v.onPlay === x ? 'selected' : ''} onClick={() => set({ onPlay: x })}>{x === 'play' ? 'On the play' : x === 'draw' ? 'On the draw' : 'Not noted'}</button>)}
+      </fieldset>
+      <label>Where
+        <select id={`${idp}-venue`} value={v.venue} onChange={(e) => set({ venue: e.target.value as Venue })}>
+          {(Object.keys(VENUE_LABEL) as Venue[]).map((x) => <option key={x} value={x}>{VENUE_LABEL[x]}</option>)}
+        </select>
+      </label>
+      <label>Date<input id={`${idp}-date`} type="date" value={v.date} max={today()} onChange={(e) => set({ date: e.target.value })} /></label>
+      <label className="wide">Notes (optional)<textarea id={`${idp}-notes`} value={v.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} maxLength={500} placeholder="What decided it? Mulligans, key cards, misplays, sideboard changes…" /></label>
+    </>
+  )
+}
+
+const oppNameOf = (v: Fields) => (v.opp === '__other' ? v.oppOther.trim() : v.opp)
+
 function LogForm({ options, oppChoices, focus }: { options: DeckOption[]; oppChoices: string[]; focus?: FocusDeck[] }) {
   const primary = focus?.find((f) => f.role === 'primary')?.deck
-  const [mine, setMine] = useState(primary ?? options[0]?.deck.name ?? '')
+  const [v, setV] = useState<Fields>(() => ({
+    mine: primary ?? options[0]?.deck.name ?? '', opp: oppChoices[0] ?? '', oppOther: '', oppDeck: '', result: 'W', onPlay: '', venue: 'paper', date: today(), notes: '',
+  }))
   const [touched, setTouched] = useState(false)
   // follow the primary focus deck (set after this form first appeared) until you pick a deck yourself
-  useEffect(() => { if (primary && !touched) setMine(primary) }, [primary, touched])
-  const [opp, setOpp] = useState(oppChoices[0] ?? '')
-  const [oppOther, setOppOther] = useState('')
-  const [oppDeck, setOppDeck] = useState('')
-  const [result, setResult] = useState<'W' | 'L' | 'D'>('W')
-  const [onPlay, setOnPlay] = useState<'' | 'play' | 'draw'>('')
-  const [venue, setVenue] = useState<Venue>('paper')
-  const [date, setDate] = useState(today())
-  const [notes, setNotes] = useState('')
+  useEffect(() => { if (primary && !touched) setV((x) => ({ ...x, mine: primary })) }, [primary, touched])
+  const set = (patch: Partial<Fields>) => { if ('mine' in patch) setTouched(true); setV((x) => ({ ...x, ...patch })) }
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
   const [auto, setAuto] = useState(autoLogOn())
-  const groups = [...new Set(options.map((o) => o.group))]
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const o = options.find((x) => x.deck.name === mine)
-    const oppName = opp === '__other' ? oppOther.trim() : opp
+    const o = options.find((x) => x.deck.name === v.mine)
+    const oppName = oppNameOf(v)
     if (!o || !oppName) { setMsg('Choose your deck and the opponent’s archetype.'); return }
     setBusy(true)
     const [arch] = await classifyDecks([o.deck])
     addGame({
-      at: Date.parse(date + 'T12:00:00') || Date.now(), myDeck: o.deck.name, myArchetype: arch, oppArchetype: oppName, oppDeck: oppDeck.trim() || undefined,
-      result, onPlay: onPlay === '' ? null : onPlay === 'play', venue, notes: notes.trim() || undefined,
+      at: Date.parse(v.date + 'T12:00:00') || Date.now(), myDeck: o.deck.name, myArchetype: arch, oppArchetype: oppName, oppDeck: v.oppDeck.trim() || undefined,
+      result: v.result, onPlay: v.onPlay === '' ? null : v.onPlay === 'play', venue: v.venue, notes: v.notes.trim() || undefined,
     })
     setBusy(false)
-    setMsg(`Logged: ${o.deck.name} ${result === 'W' ? 'beat' : result === 'L' ? 'lost to' : 'drew with'} ${oppName}.`)
-    setNotes(''); setOppDeck('')
+    setMsg(`Logged: ${o.deck.name} ${v.result === 'W' ? 'beat' : v.result === 'L' ? 'lost to' : 'drew with'} ${oppName}.`)
+    setV((x) => ({ ...x, notes: '', oppDeck: '' }))
   }
 
   return (
     <section className="ml-panel">
       <h3>Log a game</h3>
       <form className="ml-form" onSubmit={submit}>
-        <label>My deck
-          <select id="tl-mine" value={mine} onChange={(e) => { setMine(e.target.value); setTouched(true) }}>
-            {groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map((o) => <option key={o.id} value={o.deck.name}>{o.label}</option>)}</optgroup>)}
-          </select>
-        </label>
-        <label>Against
-          <select id="tl-opp" value={opp} onChange={(e) => setOpp(e.target.value)}>
-            {oppChoices.map((n) => <option key={n} value={n}>{n}</option>)}
-            <option value="__other">Other…</option>
-          </select>
-        </label>
-        {opp === '__other' && <label>Archetype<input id="tl-opp-other" value={oppOther} onChange={(e) => setOppOther(e.target.value)} placeholder="e.g. Earth/Water Sorcerer" maxLength={60} /></label>}
-        <label>Their list (optional)<input id="tl-oppdeck" value={oppDeck} onChange={(e) => setOppDeck(e.target.value)} placeholder="name or link" maxLength={80} /></label>
-        <fieldset className="ml-seg"><legend>Result</legend>
-          {(['W', 'L', 'D'] as const).map((x) => <button type="button" key={x} className={result === x ? 'selected' : ''} onClick={() => setResult(x)}>{x === 'W' ? 'Win' : x === 'L' ? 'Loss' : 'Draw'}</button>)}
-        </fieldset>
-        <fieldset className="ml-seg"><legend>I was</legend>
-          {(['play', 'draw', ''] as const).map((x) => <button type="button" key={x || 'unk'} className={onPlay === x ? 'selected' : ''} onClick={() => setOnPlay(x)}>{x === 'play' ? 'On the play' : x === 'draw' ? 'On the draw' : 'Not noted'}</button>)}
-        </fieldset>
-        <label>Where
-          <select id="tl-venue" value={venue} onChange={(e) => setVenue(e.target.value as Venue)}>
-            {(Object.keys(VENUE_LABEL) as Venue[]).map((v) => <option key={v} value={v}>{VENUE_LABEL[v]}</option>)}
-          </select>
-        </label>
-        <label>Date<input id="tl-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></label>
-        <label className="wide">Notes (optional)<textarea id="tl-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} maxLength={500} placeholder="What decided it? Mulligans, key cards, misplays, sideboard changes…" /></label>
+        <GameFields v={v} set={set} options={options} oppChoices={oppChoices} idp="tl" />
         <div className="ml-row wide">
           <button type="submit" disabled={busy}>{busy ? 'Logging…' : 'Log game'}</button>
           {msg && <span className="ml-muted" style={{ margin: 0 }}>{msg}</span>}
@@ -266,6 +302,47 @@ function LogForm({ options, oppChoices, focus }: { options: DeckOption[]; oppCho
       </form>
       <label className="ml-check"><input id="tl-auto" type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); setAutoLog(e.target.checked) }} /> Log my games against the computer automatically (not sealed practice or lessons)</label>
     </section>
+  )
+}
+
+/** Edit one logged game in place. Changing your deck re-reads its archetype; the rest is saved as typed. */
+function GameEditor({ g, options, oppChoices, onClose }: { g: TestGame; options: DeckOption[]; oppChoices: string[]; onClose: (msg?: string) => void }) {
+  const [v, setV] = useState<Fields>(() => fieldsOf(g, oppChoices))
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const known = options.some((o) => o.deck.name === g.myDeck)
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    const oppName = oppNameOf(v)
+    if (!v.mine || !oppName) { setErr('Your deck and the opponent’s archetype can’t be empty.'); return }
+    setBusy(true)
+    let myArchetype = g.myArchetype
+    if (v.mine !== g.myDeck) {
+      const o = options.find((x) => x.deck.name === v.mine)
+      if (o) [myArchetype] = await classifyDecks([o.deck])
+    }
+    updateGame(g.id, {
+      myDeck: v.mine, myArchetype, oppArchetype: oppName, oppDeck: v.oppDeck.trim() || undefined, result: v.result,
+      onPlay: v.onPlay === '' ? null : v.onPlay === 'play', venue: v.venue, notes: v.notes.trim() || undefined,
+      // keep the original time of day unless the date itself changed
+      at: v.date === localDate(g.at) ? g.at : Date.parse(v.date + 'T12:00:00') || g.at,
+      edited: true,
+    })
+    setBusy(false)
+    onClose(`Saved your changes to the ${new Date(g.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} game.`)
+  }
+
+  return (
+    <form className="ml-form ml-editor" onSubmit={save} aria-label="Edit this game">
+      <GameFields v={v} set={(p) => setV((x) => ({ ...x, ...p }))} options={options} oppChoices={oppChoices} idp={`te-${g.id}`} extraDeck={known ? undefined : g.myDeck} />
+      <div className="ml-row wide">
+        <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button>
+        <button type="button" onClick={() => onClose()}>Cancel</button>
+        {g.auto && <span className="ml-muted" style={{ margin: 0 }}>Logged automatically from a game against the computer.</span>}
+        {err && <span className="ml-bad">{err}</span>}
+      </div>
+    </form>
   )
 }
 
@@ -343,9 +420,11 @@ function VoidButton({ id }: { id: string }) {
   )
 }
 
-function History({ games }: { games: TestGame[] }) {
+function History({ games, options, oppChoices }: { games: TestGame[]; options: DeckOption[]; oppChoices: string[] }) {
   const [all, setAll] = useState(false)
   const [csv, setCsv] = useState<string | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [saved, setSaved] = useState<string | null>(null)
   const shown = all ? games : games.slice(0, 25)
   function download() {
     const text = toCsv([...games].sort((a, b) => a.at - b.at))
@@ -362,7 +441,8 @@ function History({ games }: { games: TestGame[] }) {
         <h3 style={{ margin: 0 }}>Game history</h3>
         {games.length > 0 && <button onClick={download}>Export CSV</button>}
       </div>
-      {games.length > 0 && <p className="ml-muted">Void a game that shouldn't count (an engine bug, a misclick): it stays here, marked, but leaves your records and targets. Restore brings it back.</p>}
+      {games.length > 0 && <p className="ml-muted">Edit fixes a game's details. Void keeps a game here but stops counting it (an engine bug, a misclick); Restore brings it back.</p>}
+      {saved && <p className="ml-good" role="status">{saved}</p>}
       {!games.length ? (
         <p className="ml-muted">No games yet. Log one above, or play a game against the computer: it's logged when it ends.</p>
       ) : (
@@ -370,16 +450,23 @@ function History({ games }: { games: TestGame[] }) {
           <table className="ml-table">
             <thead><tr><th>Date</th><th>My deck</th><th>Against</th><th>Result</th><th>Play/draw</th><th>Where</th><th>Notes</th><th /></tr></thead>
             <tbody>
-              {shown.map((g) => (
+              {shown.map((g) => editing === g.id ? (
+                <tr key={g.id} className="ml-editing">
+                  <td colSpan={8}>
+                    <GameEditor g={g} options={options} oppChoices={oppChoices} onClose={(msg) => { setEditing(null); setSaved(msg ?? null) }} />
+                  </td>
+                </tr>
+              ) : (
                 <tr key={g.id} className={g.void ? 'ml-void' : ''}>
                   <td>{new Date(g.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}{g.void && <><br /><span className="ml-chip warn small">void</span></>}</td>
                   <td>{g.myDeck}<br /><small>{g.myArchetype}</small></td>
                   <td>{g.oppArchetype}{g.oppDeck && <><br /><small>{g.oppDeck}</small></>}</td>
                   <td className={g.result === 'W' ? 'ml-good' : g.result === 'L' ? 'ml-bad' : ''}><b>{g.result === 'W' ? 'Win' : g.result === 'L' ? 'Loss' : 'Draw'}</b></td>
                   <td>{g.onPlay == null ? '–' : g.onPlay ? 'Play' : 'Draw'}</td>
-                  <td>{VENUE_LABEL[g.venue]}{g.auto && <small> (auto)</small>}</td>
+                  <td>{VENUE_LABEL[g.venue]}{g.auto && <small> (auto)</small>}{g.edited && <small> (edited)</small>}</td>
                   <td className="ml-notes">{g.void && <><b>Voided: {g.void}</b><br /></>}{g.notes ?? ''}</td>
                   <td className="ml-acts">
+                    <button title="Change this game's details" onClick={() => { setEditing(g.id); setSaved(null) }}>Edit</button>
                     {g.void
                       ? <button title="Count this game again" onClick={() => voidGame(g.id, '')}>Restore</button>
                       : <VoidButton id={g.id} />}

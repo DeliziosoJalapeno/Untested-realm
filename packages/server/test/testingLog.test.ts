@@ -33,6 +33,14 @@ describe('testing log', () => {
     expect(mergeLogs(voided, restored).games[0].void).toBeUndefined()
   })
 
+  it('an edited game keeps its edit mark, and the newer edit wins the merge', () => {
+    const original = sanitizeLog({ games: [g('game-e01', 2)] })
+    const edited = sanitizeLog({ games: [{ ...g('game-e01', 7), result: 'L', notes: 'misremembered', edited: true }] })
+    const m = mergeLogs(original, edited)
+    expect(m.games[0]).toMatchObject({ result: 'L', notes: 'misremembered', edited: true })
+    expect(mergeLogs(edited, original).games[0].edited).toBe(true)
+  })
+
   it('keeps the newest focus-deck plan', () => {
     const a = sanitizeLog({ games: [], focus: [{ deck: 'Bone Tide', archetype: 'Air/Water Necromancer', role: 'primary' }], focusUpdatedAt: 10 })
     const b = sanitizeLog({ games: [], focus: [{ deck: 'Fire Necromancer', archetype: 'Fire Necromancer', role: 'primary' }], focusUpdatedAt: 20 })

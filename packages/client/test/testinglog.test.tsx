@@ -114,6 +114,53 @@ describe('Testing tab', () => {
     expect(loadLog().games[0].void).toBeUndefined()
   })
 
+  it('edits a logged game in place: result, opponent and notes; records follow; the game is marked edited', async () => {
+    stubClassify()
+    render(<TestingLogTab r={REPORT} options={options} />)
+    addGame({ at: Date.parse('2026-11-28T15:30:00'), myDeck: 'Fire Necromancer', myArchetype: 'Fire Necromancer', oppArchetype: 'Fire Necromancer', result: 'W', venue: 'realmforge-bot', auto: true })
+    const section = () => screen.getByText('Game history').closest('section')!
+    await waitFor(() => expect(within(section()).getByText('Win')).toBeTruthy())
+    fireEvent.click(within(section()).getByRole('button', { name: 'Edit' }))
+    const form = within(section()).getByRole('form', { name: 'Edit this game' })
+    // prefilled from the game
+    expect((within(form).getByLabelText('Against') as HTMLSelectElement).value).toBe('Fire Necromancer')
+    expect(within(form).getByRole('button', { name: 'Win' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.change(within(form).getByLabelText('Against'), { target: { value: 'Earth/Fire Archimago' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Loss' }))
+    fireEvent.change(within(form).getByLabelText('Notes (optional)'), { target: { value: 'Logged the wrong result' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(within(section()).getByText(/Saved your changes/)).toBeTruthy())
+    const [game] = liveGames(loadLog())
+    expect(game).toMatchObject({ oppArchetype: 'Earth/Fire Archimago', result: 'L', notes: 'Logged the wrong result', edited: true, auto: true })
+    expect(new Date(game.at).getHours()).toBe(15) // same date: the original time is kept
+    expect(within(section()).getByText('(edited)')).toBeTruthy()
+    expect(within(section()).getByText('Loss')).toBeTruthy()
+    // the with × against record moved with it
+    const recs = screen.getByText('Tested with × against').closest('section')!
+    expect(within(recs).getAllByText('0–1').length).toBe(2) // the matrix cell and the by-deck row
+  })
+
+  it('changing the deck re-reads its archetype; Cancel changes nothing', async () => {
+    stubClassify()
+    render(<TestingLogTab r={REPORT} options={options} />)
+    addGame({ at: Date.now(), myDeck: 'Fire Necromancer', myArchetype: 'Fire Necromancer', oppArchetype: 'Earth/Fire Archimago', result: 'W', venue: 'paper' })
+    const section = () => screen.getByText('Game history').closest('section')!
+    await waitFor(() => expect(within(section()).getByRole('button', { name: 'Edit' })).toBeTruthy())
+    fireEvent.click(within(section()).getByRole('button', { name: 'Edit' }))
+    let form = within(section()).getByRole('form', { name: 'Edit this game' })
+    fireEvent.click(within(form).getByRole('button', { name: 'Draw' }))
+    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+    expect(liveGames(loadLog())[0]).toMatchObject({ result: 'W' })
+    expect(liveGames(loadLog())[0].edited).toBeUndefined()
+    const archimago = options.find((o) => o.deck.avatar === 'Archimago')!.deck.name
+    fireEvent.click(within(section()).getByRole('button', { name: 'Edit' }))
+    form = within(section()).getByRole('form', { name: 'Edit this game' })
+    fireEvent.change(within(form).getByLabelText('My deck'), { target: { value: archimago } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(liveGames(loadLog())[0].myDeck).toBe(archimago))
+    expect(liveGames(loadLog())[0].myArchetype).toBe('Earth/Fire Archimago') // re-read from the deck
+  })
+
   it('reloads games added elsewhere in the app (the automatic log)', async () => {
     render(<TestingLogTab r={REPORT} options={options} />)
     addGame({ at: Date.now(), myDeck: 'Bone Tide', myArchetype: 'Air/Water Necromancer', oppArchetype: 'Fire Necromancer', result: 'W', venue: 'realmforge-bot', auto: true })
