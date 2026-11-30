@@ -12,7 +12,8 @@ registerScript('Sinkhole', {
     cost: {},
     // where:'nearby' anchors on the site itself (game.ts abilityAnchor); the
     // in-effect nearby check + self-exclusion stay as belt-and-braces.
-    targets: [{ what: 'site', count: 1, targeted: false, where: 'nearby', label: 'a nearby site' }],
+    // "a nearby site" means another site: its own square is in reach, but it can't swallow itself
+    targets: [{ what: 'site', count: 1, targeted: false, where: 'nearby', label: 'a nearby site', filter: (_s, site, anchor) => !(site.x === anchor.x && site.y === anchor.y) }],
     effect: (ctx) => {
       const self = ctx.state.sites[ctx.sourceId]
       const t = ctx.targets[0]

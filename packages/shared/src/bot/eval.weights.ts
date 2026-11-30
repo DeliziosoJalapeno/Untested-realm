@@ -150,6 +150,10 @@ export interface EvalWeights {
   exposedSite: number
   /** per point of predicted damage I can deal to the enemy's undefended, reachable sites. */
   foeExposedSite: number
+  /** per HOSTILE site (one that punishes enemies who come onto it: Troll Bridge, Briar Patch, Bottomless
+   *  Pit, Sea of Ash), scored to its controller; doubled while an enemy unit stands next to it (it is
+   *  in their way). Without it, trading a Sinkhole for a Troll Bridge scored exactly even. */
+  hostileSite: number
   /** SEVERE penalty per enemy-controlled site inside MY home (columns b–d, my two back rows). */
   homeIntruded: number
   /** penalty per site I hold OUTSIDE my home while my home still has fillable voids (non-Pathfinder). */
@@ -238,6 +242,7 @@ export const DEFAULT_WEIGHTS: EvalWeights = {
   siteControl: 0, // folded into the diminishing siteWorth (kept for compat)
   exposedSite: 5, // my razable sites (defence)
   foeExposedSite: 5, // enemy razable sites — a damage route
+  hostileSite: 12, // ≈ a 3-cost aura: worth removing the enemy's, worth keeping your own
   homeIntruded: 40, // SEVERE — an enemy site inside your home
   homePremature: 12, // expanding outside home before filling it — penalised, but less
   harbingerEnemySlot: 35, // HEAVY — a site wasted on the enemy's Harbinger portent

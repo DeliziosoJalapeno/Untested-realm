@@ -50,6 +50,7 @@ import {
   actingSeatFor,
   cloneState,
   underEnemySiteEater,
+  hostileSiteWeight,
   artifactController,
   legalTargetsFor,
   targetPickProblem,
@@ -1473,8 +1474,10 @@ function pickTargetFor(state: GameState, me: PlayerId, pick: TargetPick, picked:
   if (spec.what === 'site') {
     const pool = legal.flatMap((r) => ('site' in r && state.sites[r.site] && !state.sites[r.site].isRubble ? [state.sites[r.site]] : []))
     if (!pool.length) return null
-    // prefer an enemy site (resource denial); else the first legal (e.g. own site).
-    const enemySite = pool.find((s) => s.controller !== null && s.controller !== me)
+    // prefer an enemy site (resource denial), the most hostile first (a Troll Bridge in the way before an
+    // ordinary site); else the first legal (e.g. own site).
+    const enemySite = pool.filter((s) => s.controller !== null && s.controller !== me)
+      .sort((a, b) => hostileSiteWeight(b.name) - hostileSiteWeight(a.name))[0]
     return { site: (enemySite ?? pool[0]).id }
   }
   const candidates = legal.flatMap((r) => ('unit' in r && state.units[r.unit] ? [state.units[r.unit]] : []))

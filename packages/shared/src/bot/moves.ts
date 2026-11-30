@@ -17,7 +17,7 @@ import { applyAction, canActivate, actingSeatFor } from '../engine/game'
 import { reachableWithPaths } from '../engine/movement'
 import { canCast, legalSiteSquares, validateSummonAt, legalTargetsFor, targetRefId, type TargetPick } from '../engine/casting'
 import { grantedAbilities, effAttack, effDefence, effKeywords, isCarriableArtifact, artifactController } from '../engine/statics'
-import { GRID_H, GRID_W, orthAdjacentWrapped, siteAt } from '../engine/grid'
+import { GRID_H, GRID_W, orthAdjacentWrapped, siteAt, abilityAnchor } from '../engine/grid'
 import { getCard } from '../cards/db'
 import { getScript, type CardScript, type TargetRef } from '../cards/scripts/registry'
 import { underEnemySiteEater, evaluate } from './eval'
@@ -380,8 +380,12 @@ export function expandActions(state: GameState, player: PlayerId, opts?: { deadl
       if (banAvatarTapAbility && src.id === avatarId && ab.cost.tap) continue // develop instead (< 4 sites)
       // an ability that declares its targets up front (Coy Nixie's beckon, the Frost Mage's Encase) is only
       // legal WITH them. Opt-in (the puzzle solver needs every line; the search bot's tree is tuned without).
-      if (opts?.abilityTargets && unit && (ab as any).targets?.length) {
-        for (const combo of castTargetCombos(state, me, { targets: (ab as any).targets } as CardScript, unit)) {
+      // A site's or artifact's ability (Sinkhole's "destroy a nearby site") has no other route: it is never
+      // legal without its targets, so it is always enumerated, measured from the source's own square the
+      // way the engine measures it (abilityAnchor).
+      if ((ab as any).targets?.length && (opts?.abilityTargets || !unit)) {
+        const anchor = unit ?? abilityAnchor(state, src.id, me)
+        for (const combo of castTargetCombos(state, me, { targets: (ab as any).targets } as CardScript, anchor)) {
           if (combo.length) push({ t: 'activate', sourceId: src.id, ability: ab.key, targets: combo })
         }
       }

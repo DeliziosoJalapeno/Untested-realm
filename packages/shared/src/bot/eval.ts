@@ -264,6 +264,28 @@ const HARMFUL_AREA_AURAS = new Set([
   'Year of the Blaze', "Castle's Ablaze!", "Hamlet's Ablaze!", 'Salt the Earth', 'Cursed Iron',
 ])
 
+/** Sites that punish the ENEMIES who come onto them (strike, damage or kill on entry, or kill what's
+ *  below), by how hard: they're an asset to their controller and an obstacle to the other side, so the
+ *  bot values removing an enemy one (Sinkhole, razing) and keeping its own. */
+const HOSTILE_SITES: Record<string, number> = {
+  'Troll Bridge': 1, 'Bottomless Pit': 1, 'Briar Patch': 0.6, 'Sea of Ash': 0.6,
+}
+
+/** how hard a site punishes enemies who come onto it (0 for an ordinary site) */
+export const hostileSiteWeight = (name: string): number => HOSTILE_SITES[name] ?? 0
+
+/** my hostile sites' worth minus the foe's; each counts double while an enemy unit is next to it */
+function hostileSiteBalance(state: GameState, me: PlayerId): number {
+  let net = 0
+  for (const s of Object.values(state.sites)) {
+    const k = HOSTILE_SITES[s.name]
+    if (!k || s.isRubble || s.controller == null) continue
+    const blocking = Object.values(state.units).some((u) => u.controller !== s.controller && !u.carriedBy && Math.max(Math.abs(u.x - s.x), Math.abs(u.y - s.y)) === 1)
+    net += (s.controller === me ? 1 : -1) * k * (blocking ? 2 : 1)
+  }
+  return net
+}
+
 /** net "enemy − mine" things (sites + units) sitting under a harmful area aura's squares. Positive →
  *  it's hurting the foe (good for me); negative → it's parked on my own terrain (bad). */
 function harmfulAuraCoverage(state: GameState, r: { squares: { x: number; y: number }[] }, me: PlayerId, foe: PlayerId): number {
@@ -482,6 +504,7 @@ function explainEvalRaw(state: GameState, me: PlayerId, w: EvalWeights): EvalBre
   avatarDisciplineTerms(state, me, lastOwnTurn(state, me), w, terms)
   terms.exposedSite = -w.exposedSite * predictedSiteLoss(state, me) // my sites the foe can raze (life + mana)
   terms.foeExposedSite = w.foeExposedSite * predictedSiteLoss(state, foe) // enemy sites I can raze
+  { const h = hostileSiteBalance(state, me); if (h) terms.hostileSite = w.hostileSite * h }
 
   // ── HOME TERRITORY: the 6 squares nearest your avatar — columns b–d (x 1–3), your two back rows.
   //    Fill your home before expanding; keep the enemy out of it; and around a Harbinger, respect the
