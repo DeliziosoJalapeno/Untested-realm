@@ -5,6 +5,8 @@ import { MetaService } from '../src/service'
 import bundled from '../../shared/src/cards/psoStats.json'
 
 const base = bundled as unknown as PsoData
+/** a release two weeks after the bundled one, whatever that is (PSO releases twice a month) */
+const NEXT = new Date(Date.parse(base.releasedThrough) + 14 * 86400000).toISOString().slice(0, 10)
 const newer = (through: string): PsoData => ({
   ...structuredClone(base), releasedThrough: through, totalGames: base.totalGames + 1000,
   cards: { ...base.cards, Firebolts: { n: 9999, impact: 7.7, opening: null, played: 50, share: 30 } },
@@ -41,8 +43,8 @@ describe('PSO ingestion', () => {
     expect(isPsoData({ nope: 1 })).toBe(false)
     expect(offerPso({ releasedThrough: '2099-01-01' }, 'bad')).toBe(false)
     expect(offerPso(newer('2020-01-01'), 'old')).toBe(false)
-    expect(offerPso(newer('2026-11-30'), 'main')).toBe(true)
-    expect(psoInfo()).toMatchObject({ releasedThrough: '2026-11-30', from: 'main' })
+    expect(offerPso(newer(NEXT), 'main')).toBe(true)
+    expect(psoInfo()).toMatchObject({ releasedThrough: NEXT, from: 'main' })
     expect(psoCard('Firebolts')?.impact).toBe(7.7)
     expect(psoArchetypes().get('Necromancer|fire')?.winRate).toBe(70)
   })
@@ -52,7 +54,7 @@ describe('PSO ingestion', () => {
     let first = true
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { headers?: Record<string, string> }) => {
       calls.push(init?.headers?.['if-none-match'] ?? '')
-      if (first) { first = false; return new Response(JSON.stringify(newer('2026-11-30')), { status: 200, headers: { etag: '"v2"' } }) }
+      if (first) { first = false; return new Response(JSON.stringify(newer(NEXT)), { status: 200, headers: { etag: '"v2"' } }) }
       return new Response(null, { status: 304 })
     }))
     const svc = new MetaService({ sync: false, psoUrl: 'https://example.test/psoStats.json' })
@@ -60,9 +62,9 @@ describe('PSO ingestion', () => {
     expect(before.sources.find((s: { name: string }) => s.name === 'Play Sorcery Online').detail).toContain(base.releasedThrough)
     expect(await svc.ingestPso()).toBe(true)
     const after = JSON.parse(svc.current().json)
-    expect(after.freshness.psoReleasedThrough).toBe('2026-11-30')
-    expect(after.sources.find((s: { name: string }) => s.name === 'Play Sorcery Online').detail).toContain('2026-11-30')
-    expect(svc.status().pso).toMatchObject({ releasedThrough: '2026-11-30', from: 'Realmforge main branch', lastError: null })
+    expect(after.freshness.psoReleasedThrough).toBe(NEXT)
+    expect(after.sources.find((s: { name: string }) => s.name === 'Play Sorcery Online').detail).toContain(NEXT)
+    expect(svc.status().pso).toMatchObject({ releasedThrough: NEXT, from: 'Realmforge main branch', lastError: null })
     expect(await svc.ingestPso()).toBe(false)
     expect(calls).toContain('"v2"')
   })
