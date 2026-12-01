@@ -3393,3 +3393,109 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .game.scaled > .table { padding-left: var(--table-pad, 0px); }
 .topbar .tb-full { font-size: 16px; line-height: 1; }
 .topbar .tb-full.on { border-color: #c79a52; color: #f3dfb5; }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+   HOME: one menu. The left column is the title and a single menu (Play, Learn & practice, Decks,
+   Collection, Meta Lab, Settings…); the chosen section opens beside it. Play has three tabs
+   (vs computer, online, hotseat) under "Your deck". Sections and tabs stay mounted and are only
+   hidden, so their state survives switching. The legal notes sit in a footer.
+   ════════════════════════════════════════════════════════════════════════════════════════════ */
+.home { max-width: 1180px; padding: 40px 28px 24px; box-sizing: border-box; }
+.home-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
+.home-side { position: sticky; top: 24px; display: grid; gap: 12px; }
+.home .home-side h1 { text-align: left; font-size: 46px; margin: 0; }
+.home .home-side .subtitle { text-align: left; font-size: 19px; margin: 0 0 4px; }
+.home-menu { display: grid; gap: 6px; }
+.home-mi {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 14px; align-items: center; gap: 12px;
+  width: 100%; margin: 0; padding: 11px 14px; text-align: left; border-radius: 12px; cursor: pointer;
+  background: rgba(16, 14, 22, 0.66); border: 1px solid rgba(214, 170, 100, 0.18); color: #ece3cc;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.home-mi:hover { background: rgba(44, 34, 22, 0.85); border-color: rgba(214, 170, 100, 0.55); transform: translateX(3px); }
+.home-mi:focus-visible { outline: 2px solid #e9c46a; outline-offset: 2px; }
+.home-mi.on { background: linear-gradient(90deg, rgba(122, 88, 36, 0.62), rgba(36, 28, 20, 0.85)); border-color: #c79a52; box-shadow: inset 3px 0 0 #e9c46a, 0 4px 14px rgba(0, 0, 0, 0.35); }
+.home-mi .mi-icon { width: 40px; height: 40px; display: grid; place-items: center; font-size: 21px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); }
+.home-mi .mi-text { min-width: 0; }
+.home-mi .mi-text b { display: block; font: 700 16px/1.15 'Cinzel', Georgia, serif; letter-spacing: .04em; color: #f3dfb5; }
+.home-mi .mi-text small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.3; color: #b3a68a; }
+.home-mi .mi-chev { font-size: 22px; line-height: 1; color: #c79a52; opacity: .55; }
+.home-mi.on .mi-chev { opacity: 1; }
+.home-side .panel.account { margin: 4px 0 0; padding: 10px 12px; font-size: 13px; }
+.home-side .panel.account input { width: 100%; box-sizing: border-box; min-width: 0; flex: 1 1 120px; }
+.home-stage { min-width: 0; display: grid; gap: 14px; }
+.home-stage .panel { margin: 0; background: rgba(20, 18, 26, 0.86); border-color: rgba(214, 170, 100, 0.22); border-radius: 14px; }
+.home-sec:not(.on), .home-pane:not(.on) { display: none; }
+.home-sec { display: grid; gap: 0; }
+/* Your deck: name, deck and clock on one line where they fit */
+.home-setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-bottom: 14px !important; }
+.home-setup h2 { flex: 1 0 100%; margin-bottom: 2px; }
+.home-setup label { margin: 0; }
+.home-setup .clockcfg { margin: 0; }
+/* the three ways to play, as tabs on top of their panel */
+.home-tabs { display: flex; gap: 6px; }
+.home-tabs button {
+  flex: 1; margin: 0; padding: 11px 10px; cursor: pointer; border-radius: 12px 12px 0 0; border-bottom: none;
+  font: 700 14px 'Cinzel', Georgia, serif; letter-spacing: .04em;
+  background: rgba(16, 14, 22, 0.6); border: 1px solid rgba(214, 170, 100, 0.18); color: #b3a68a;
+}
+.home-tabs button:hover { color: #f3dfb5; }
+.home-tabs button.on { background: rgba(20, 18, 26, 0.92); border-color: rgba(214, 170, 100, 0.55); color: #f3dfb5; box-shadow: inset 0 2px 0 #e9c46a; }
+.home-stage .home-pane { border-top-left-radius: 0; border-top-right-radius: 0; border-color: rgba(214, 170, 100, 0.55); }
+.home-pane > h2 { display: none; } /* the tab names it */
+/* Learn & practice: four large cards */
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.home-card {
+  display: grid; align-content: start; gap: 6px; margin: 0; min-height: 150px; padding: 18px; text-align: left; cursor: pointer;
+  border-radius: 14px; background: rgba(20, 18, 26, 0.86); border: 1px solid rgba(214, 170, 100, 0.22); color: #ece3cc;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  transition: border-color .15s, transform .15s;
+}
+.home-card:hover { border-color: #c79a52; transform: translateY(-2px); }
+.home-card .hc-icon { font-size: 30px; line-height: 1; }
+.home-card b { font: 700 18px 'Cinzel', Georgia, serif; letter-spacing: .03em; color: #f3dfb5; }
+.home-card span:not(.hc-icon) { font-size: 13px; line-height: 1.4; color: #b3a68a; }
+.home-card.home-tutorial { background: linear-gradient(160deg, rgba(47, 107, 79, 0.6), rgba(20, 18, 26, 0.88) 70%); border-color: rgba(76, 154, 118, 0.6); }
+.home-card.home-puzzles { background: linear-gradient(160deg, rgba(91, 74, 134, 0.6), rgba(20, 18, 26, 0.88) 70%); border-color: rgba(143, 123, 196, 0.6); }
+.home-foot { margin-top: 28px; }
+.home-foot .disclaimer { max-width: 860px; opacity: .8; }
+/* the classic page's card-art rails need room beside the wider layout */
+.home-artrail { width: calc((100vw - 1220px) / 2); }
+@media (max-width: 1560px) { .home-artrail { display: none; } }
+/* narrow screens and phones: the menu above its section */
+@media (max-width: 860px) {
+  .home-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .home-side { position: static; }
+  .home .home-side h1, .home .home-side .subtitle { text-align: center; }
+  .home-menu { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+}
+.app.mobile .home { padding: 20px 12px 28px; }
+.app.mobile .home-mi { padding: 9px 12px; }
+.app.mobile .home-mi .mi-icon { width: 34px; height: 34px; font-size: 18px; }
+.app.mobile .home-tabs button { font-size: 12px; padding: 10px 4px; }
+
+/* the start buttons: the one thing each Play tab is for */
+.home .home-go, .home .home-pane .autobattle {
+  display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 4px; padding: 11px 22px; cursor: pointer;
+  font: 700 15px 'Cinzel', Georgia, serif; letter-spacing: .05em; color: #2a1c08; border-radius: 10px;
+  background: linear-gradient(#f0cf7f, #c9962e); border: 1px solid #f6dc95; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.home .home-go:hover:not(:disabled), .home .home-pane .autobattle:hover:not(:disabled) { background: linear-gradient(#f7dc97, #d6a33a); }
+.home .home-go:disabled, .home .home-pane .autobattle:disabled { opacity: .5; cursor: default; }
+.home .home-go::before { content: '▶'; font-size: 12px; }
+
+/* the app's global button hover/focus colours outrank single-class rules: hold the menu's own look */
+.home .home-mi:hover:not(:disabled), .home .home-mi:focus { background: rgba(44, 34, 22, 0.85); border-color: rgba(214, 170, 100, 0.55); color: #ece3cc; }
+.home .home-mi.on, .home .home-mi.on:hover:not(:disabled), .home .home-mi.on:focus { background: linear-gradient(90deg, rgba(122, 88, 36, 0.62), rgba(36, 28, 20, 0.85)); border-color: #c79a52; }
+.home .home-card:hover:not(:disabled), .home .home-card:focus { border-color: #c79a52; color: #ece3cc; }
+.home .home-card:not(.home-tutorial):not(.home-puzzles):hover:not(:disabled) { background: rgba(28, 24, 32, 0.92); }
+.home .home-card.home-tutorial:hover:not(:disabled) { background: linear-gradient(160deg, rgba(47, 107, 79, 0.75), rgba(20, 18, 26, 0.9) 70%); }
+.home .home-card.home-puzzles:hover:not(:disabled) { background: linear-gradient(160deg, rgba(91, 74, 134, 0.75), rgba(20, 18, 26, 0.9) 70%); }
+.home .home-tabs button:hover:not(:disabled):not(.on) { background: rgba(28, 24, 32, 0.75); color: #f3dfb5; }
+.home .home-tabs button.on:hover, .home .home-tabs button.on:focus { background: rgba(20, 18, 26, 0.92); color: #f3dfb5; }
+/* Learn & practice: two by two */
+.home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) { .home-cards { grid-template-columns: minmax(0, 1fr); } }
+/* the room code box fits its placeholder */
+.home .joincode input { width: 9em !important; }

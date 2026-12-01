@@ -118,6 +118,19 @@ export default function Home({
   const [showChangelog, setShowChangelog] = useState(false)
   const [showAchv, setShowAchv] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  // the home menu: which section is open, and how to play (remembered on this device)
+  const [section, setSection] = useState<'play' | 'learn'>('play')
+  const [playTab, setPlayTabState] = useState<'computer' | 'online' | 'hotseat'>(() => {
+    if (initialRoomCode) return 'online'
+    try { const t = localStorage.getItem('sorcery-home-tab'); if (t === 'computer' || t === 'online' || t === 'hotseat') return t } catch { /* storage blocked */ }
+    return 'computer'
+  })
+  // on a narrow screen the section opens below the menu: bring it into view
+  const openSection = (k: 'play' | 'learn') => {
+    setSection(k)
+    if (typeof window !== 'undefined' && window.innerWidth <= 860) requestAnimationFrame(() => document.querySelector('.home-stage')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
+  }
+  const setPlayTab = (t: 'computer' | 'online' | 'hotseat') => { setPlayTabState(t); try { localStorage.setItem('sorcery-home-tab', t) } catch { /* storage blocked */ } }
   // gate the Achievements entry: it stays hidden until you've earned at least one
   const achvGot = unlockedCount()
   const achvTotal = ACHIEVEMENTS.length
@@ -265,18 +278,11 @@ export default function Home({
           </aside>
         </>
       )}
-      <h1>Realmforge</h1>
       {quality !== 'low' && (
         <span className="art-credit" title="Background: Survivors of Serava (Sorcery: Contested Realm, Gothic)">
           background: Survivors of Serava — art © Quinton Hoover
         </span>
       )}
-      <p className="subtitle">
-        <button className="linklike changelog-open" onClick={() => setShowChangelog(true)}>
-          📜 What’s new (v{CHANGELOG[0].version})
-        </button>
-      </p>
-
       {showAchv && <AchievementsModal onClose={() => setShowAchv(false)} />}
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
 
@@ -380,350 +386,404 @@ export default function Home({
           </div>
         </div>
       )}
-      <div className="disclaimer">
-        <p>
-          Realmforge is an unofficial, non-commercial fan project. It is not affiliated
-          with, endorsed by, sponsored by, or associated with Erik's Curiosa Ltd, Curiosa, or
-          Sorcery: Contested Realm.
-        </p>
-        <p>
-          All card names, artwork, game rules, and related marks are the property of Erik's
-          Curiosa Ltd and used under nominative fair use to enable community play.
-        </p>
-        <p>
-          Card statistics used by the computer opponents: data from{' '}
-          <a href="https://playsorceryonline.com/" target="_blank" rel="noreferrer noopener">Play Sorcery Online</a>.
-        </p>
-        <p>
-          Games against the computer may be saved (decks and moves only, no account or personal details) to find
-          rules mistakes and improve the computer opponents.
-        </p>
-      </div>
-
-      <div className="panel account">
-        {username ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span>Signed in as <b>{username}</b> — your decks sync to your account.</span>
-            <button onClick={doLogout}>Log out</button>
-          </div>
-        ) : (
-          <div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <b>{authMode === 'register' ? 'Create account' : 'Sign in'}</b>
-              <input value={authUser} onChange={(e) => setAuthUser(e.target.value)} placeholder="username" maxLength={24}
-                onKeyDown={(e) => { if (e.key === 'Enter') void submitAuth() }} />
-              <input type="password" value={authPass} onChange={(e) => setAuthPass(e.target.value)} placeholder="password"
-                onKeyDown={(e) => { if (e.key === 'Enter') void submitAuth() }} />
-              <button onClick={submitAuth} disabled={authBusy || !authUser.trim() || !authPass}>
-                {authBusy ? '…' : authMode === 'register' ? 'Register' : 'Log in'}
-              </button>
-              <button className="linklike" onClick={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setAuthMsg(null) }}>
-                {authMode === 'register' ? 'have an account? Sign in' : 'new? Create account'}
-              </button>
-            </div>
-            {authMsg && <div style={{ color: '#ff9a9a', fontSize: 13, marginTop: 6 }}>{authMsg}</div>}
-            <div style={{ fontSize: 12, opacity: 0.7, marginTop: 6 }}>Optional — you can play without an account; signing in saves your decks to the server.</div>
-          </div>
-        )}
-      </div>
-
-      {username && !bugsDismissed && (() => {
-        const noted = myBugs.filter((b) => b.adminMessages.some((m) => !m.read))
-        if (!noted.length) return null
-        const label = (k: string) => k === 'solved' ? '✅ Bug solved' : k === 'notbug' ? '🚫 Not a bug' : '👀 Acknowledged'
-        return (
-          <div className="panel bug-notify" style={{ borderColor: '#caa94a' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-              <b>🐛 Update{noted.length > 1 ? 's' : ''} on your bug report{noted.length > 1 ? 's' : ''}</b>
-              <button className="linklike" style={{ marginLeft: 'auto' }}
-                onClick={() => { setBugsDismissed(true); void auth.markBugsRead() }}>Dismiss</button>
-            </div>
-            {noted.map((b) => {
-              const last = [...b.adminMessages].reverse().find((m) => !m.read)!
-              return (
-                <div key={b.id} style={{ fontSize: 13, marginTop: 4 }}>
-                  <b>{label(last.kind)}</b> — <span style={{ opacity: 0.8 }}>“{b.message.slice(0, 60)}{b.message.length > 60 ? '…' : ''}”</span>
-                  {last.text && <div style={{ opacity: 0.9, marginTop: 2 }}>{last.text}</div>}
-                </div>
-              )
-            })}
-          </div>
-        )
-      })()}
-
-      <div className="panel">
-        <h2>Your setup</h2>
-        <label>
-          Player name{' '}
-          {username ? (
-            <span title="Signed in — online games use your account name"><b>{username}</b> <span style={{ opacity: 0.6, fontSize: 12 }}>(account)</span></span>
-          ) : (
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="name" maxLength={24} />
-          )}
-        </label>
-        <label>
-          {preconMode ? 'Precon' : 'Deck'}{' '}
-          {preconMode ? (
-            <select data-precon-pick value={myPrecon.id} onChange={(e) => pickPrecon(e.target.value)}>{preconOptions}</select>
-          ) : (
-            <select value={deckId} onChange={(e) => setDeckId(e.target.value)}>
-              {decks.map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-          )}
-        </label>
-        <button className="home-tutorial" onClick={onTutorial}>🎓 Learn to play</button>
-        <button className="home-puzzles" onClick={onPuzzles}>🧩 Puzzles</button>
-        <button onClick={onDecks}>Deck builder</button>
-        <button onClick={onCollection}>🎴 Collection & packs</button>
-        <button onClick={onScenarios}>🎬 Scenarios</button>
-        <button onClick={onWatchReplay}>▶ Watch a replay</button>
-        <button onClick={onMetaLab}>📊 Meta Lab</button>
-        <button onClick={() => setShowSettings(true)}>⚙ Settings</button>
-        {achvGot > 0 && (
-          <button onClick={() => setShowAchv(true)}>🏆 Achievements {achvGot}/{achvTotal}</button>
-        )}
-        {isAdmin && onOpenBugs && (
-          <button onClick={onOpenBugs} title="Admin: review reported bugs">🐛 Bug reports</button>
-        )}
-        <div className="clockcfg">
-          <label>
-            <input type="checkbox" checked={clockOn} onChange={(e) => setClockOn(e.target.checked)} /> ⏱ Clock
-          </label>
-          {clockOn && (
-            <>
-              <input type="number" min={0} value={baseMin} onChange={(e) => setBaseMin(Number(e.target.value))} style={{ width: '3.5em' }} /> min
-              <span className="or">+</span>
-              <input type="number" min={0} value={incSec} onChange={(e) => setIncSec(Number(e.target.value))} style={{ width: '3.5em' }} /> s/turn
-              <button onClick={() => { setBaseMin(5); setIncSec(15) }}>5+15</button>
-              <button onClick={() => { setBaseMin(15); setIncSec(30) }}>15+30</button>
-              <button onClick={() => { setBaseMin(30); setIncSec(30) }}>30+30</button>
-            </>
-          )}
-        </div>
-      </div>
-
-      <div className="panel">
-        <h2>Play online</h2>
-        {username && myRooms.length > 0 && (
-          <div className="mygames">
-            <b>🎮 Your games — rejoin from anywhere</b>
-            {myRooms.map((r) => (
-              <div key={r.id} className="mygames-row" data-mygame={r.id}>
-                <span className="lobby-who">
-                  {r.mode === 'sealed' ? '🎴 ' : r.mode === 'precon' ? '🃏 ' : ''}{r.opponent ? `vs ${r.opponent}` : 'waiting for opponent'}
-                  {' · '}{r.inProgress ? 'in progress' : r.mode === 'sealed' ? 'building decks' : 'waiting'}
-                </span>
-                <button onClick={() => { remember(); onOnline('rejoin', username || name || 'Player', null, r.id) }}>↩ Rejoin</button>
-                <button
-                  className="mygames-close"
-                  title="Close (delete) this room"
-                  onClick={async () => {
-                    setMyRooms((cur) => cur.filter((x) => x.id !== r.id)) // optimistic
-                    await auth.closeRoomById(r.id)
-                    refreshRooms()
-                  }}
-                >✕</button>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="online-actions">
-          <button
-            className="autobattle"
-            disabled={!deck || preconMode}
-            title={preconMode ? 'Matchmaking is Constructed only — turn off 🃏 Precon mode, or create a precon room' : 'Match with the next player looking for a game (Constructed, clock 25 + 30)'}
-            onClick={() => confirmStart(deck, (d) => {
-              remember()
-              onOnline('matchmake', username || name || 'Player', d)
-            })}
-          >
-            ⚔ Find a battle
-          </button>
-          <span className="or">— or —</span>
-          <button onClick={() => setShowRoomOpts(true)}>Create room…</button>
-        </div>
-
-        <div className="joincode">
-          <span className="or">have a code?</span>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ROOM CODE" maxLength={4} style={{ width: '7em' }} />
-          <button
-            disabled={(!deck && !sealedMode) || code.length !== 4}
-            onClick={() => sealedMode
-              ? (remember(), onSealed('join', username || name || 'Player 2', { code }))
-              : confirmStart(deck, (d) => { remember(); onOnline('join', username || name || 'Player 2', d, code) })}
-          >
-            Join by code
-          </button>
-          <button
-            disabled={code.length !== 4}
-            title="Watch a game (no deck needed)"
-            onClick={() => onOnline('spectate', name || 'Spectator', null, code)}
-          >
-            👁 Spectate
-          </button>
-        </div>
-
-        {initialRoomCode && (
-          <div className="roominvite" data-room-invite={initialRoomCode}>
-            🔗 You’re invited to a room —{' '}
-            <button
-              disabled={!deck}
-              title={deck ? undefined : 'Pick a deck first'}
-              onClick={() => confirmStart(deck, (d) => { remember(); onOnline('join', username || name || 'Player 2', d, initialRoomCode) })}
-            >
-              Join
-            </button>{' '}
-            <button title="Watch (no deck needed)" onClick={() => onOnline('spectate', name || 'Spectator', null, initialRoomCode)}>👁 Spectate</button>
-          </div>
-        )}
-
-        <div className="lobby">
-          <div className="lobby-head">
-            <b>Public rooms</b>
-            <button onClick={refreshRooms}>⟳ Refresh</button>
-          </div>
-          {lobbyErr && <div className="jp-hint">{lobbyErr}</div>}
-          {rooms === null ? (
-            <p style={{ opacity: 0.6 }}>Loading…</p>
-          ) : rooms.length === 0 ? (
-            <p style={{ opacity: 0.6 }}>No public rooms right now — tick “public” and create one, or ⚔ find a battle.</p>
-          ) : (
-            <div className="lobby-list" data-lobby>
-              {rooms.map((r) => {
-                const isSealed = r.mode === 'sealed'
-                const isPrecon = r.mode === 'precon'
-                // the deck you'd bring: a precon room always takes a precon (whatever mode you're in), a
-                // constructed room your own deck
-                const joinDeck = isPrecon ? myPrecon : userDeck
-                return (
-                <div key={r.id} className="lobby-row" data-room={r.id}>
-                  <span className="lobby-who">{r.origin === 'battle' ? '⚔ ' : ''}{r.host}{r.opponent ? ` vs ${r.opponent}` : ''}</span>
-                  <span className={`lobby-mode ${isSealed ? 'sealed' : isPrecon ? 'precon' : 'constructed'}`} title={isSealed ? `Sealed — ${r.sealed?.numPacks ?? '?'}× ${r.sealed?.edition ?? '?'}` : isPrecon ? 'Precon — each player picks an official precon' : 'Constructed (bring your own deck)'}>
-                    {isSealed ? `🎴 Sealed` : isPrecon ? '🃏 Precon' : '📖 Constructed'}
-                  </span>
-                  <span className="lobby-clock" title="Clock (min + s/turn)">⏱ {fmtClockCfg(r.clock)}</span>
-                  <span className="lobby-status">{r.inProgress ? 'in progress' : r.joinable ? 'waiting' : 'full'}</span>
-                  {r.joinable ? (
-                    isSealed ? (
-                      <button title="Join this sealed room (no deck needed — you'll open packs)" onClick={() => { remember(); onSealed('join', username || name || 'Player 2', { code: r.id }) }}>
-                        Join
-                      </button>
-                    ) : (
-                      <button
-                        disabled={!joinDeck}
-                        title={joinDeck ? undefined : 'Pick a deck first'}
-                        onClick={() => confirmStart(joinDeck, (d) => { remember(); onOnline('join', username || name || 'Player 2', d, r.id) }, isPrecon)}
-                      >
-                        Join
-                      </button>
-                    )
-                  ) : (
-                    <button title="Watch this game (no deck needed)" onClick={() => onOnline('spectate', name || 'Spectator', null, r.id)}>👁 Spectate</button>
-                  )}
-                </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="panel">
-        <h2>Play vs Computer</h2>
-        <button
-          data-precon-mode
-          className={preconMode ? 'selected' : ''}
-          aria-pressed={preconMode}
-          title="Precon mode: play only the official preconstructed decks (Alpha, Beta, Gothic, and Frost Mage vs Lavamancer as work in progress) — vs the Computer, hotseat, and in precon rooms online."
-          onClick={() => { setPreconMode(!preconMode); if (!preconMode) setSealedMode(false) }}
-        >
-          🃏 Precon mode: {preconMode ? 'on' : 'off'}
-        </button>
-        {preconMode && (
-          <label>
-            Your precon{' '}
-            <select data-precon-pick-vs value={myPrecon.id} onChange={(e) => pickPrecon(e.target.value)}>{preconOptions}</select>
-          </label>
-        )}
-        <label>
-          Computer's {preconMode ? 'precon' : 'deck'}{' '}
-          {preconMode ? (
-            <select data-precon-pick-b value={deck2?.id} onChange={(e) => setPreconBId(e.target.value)}>{preconOptions}</select>
-          ) : (
-            <select value={deckBId} onChange={(e) => setDeckBId(e.target.value)}>
-              {decks.map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-          )}
-        </label>
-        <label title="Fast = an instant, casual opponent. Thinking = the strong search AI; it plans for up to 30s on its turn (a 'Computer is thinking…' indicator shows while it does — the game stays responsive).">
-          Difficulty{' '}
-          <select value={botDifficulty} onChange={(e) => setBotDifficulty(e.target.value as 'fast' | 'thinking' | 'claude')}>
-            <option value="fast">🙂 Fast (casual)</option>
-            <option value="thinking">🧠 Thinking (strong)</option>
-            <option value="claude" disabled={!claude?.enabled}>✳ Claude (AI model){claude?.enabled ? '' : ' — not set up'}</option>
-          </select>
-        </label>
-        {botDifficulty === 'claude' && claude?.enabled && (
-          <>
-            <p className="claude-hint">Claude ({claude.model}) chooses the computer's moves, with the search bot as its adviser and fallback. Expect 10–20 seconds on its turn; each turn uses your Anthropic API credit.</p>
-            <label title="On: Claude is asked once per turn for the plan of the whole turn; targets, blocks and anything left over go to the search bot (about a quarter of the calls). Off: Claude is asked about everything.">
-              <input type="checkbox" checked={economy} onChange={(e) => { setClaudeEconomy(e.target.checked); setEconomy(e.target.checked) }} /> 💲 Economy: ask Claude once per turn
-            </label>
-          </>
-        )}
-        {claude && !claude.enabled && (
-          <p className="claude-hint">Claude opponent: {claude.reason ?? 'not available'}</p>
-        )}
-        <label title="The computer pauses after each of its actions until you click ▶ Next — a calmer pace to follow along.">
-          <input type="checkbox" checked={stepBot} onChange={(e) => setStepBot(e.target.checked)} /> ⏸ Step through the computer's turns
-        </label>
-        <label title="Optional rule — the player going SECOND (whoever that is at random) is granted the Seer avatar's peek on their first turn (turn 2).">
-          <input type="checkbox" checked={secondSeer} onChange={(e) => setSecondSeer(e.target.checked)} /> 🔮 second seer
-        </label>
-        <button disabled={!deck || !deck2} onClick={() => confirmStart(deck, (d) => onVsBot(d, deck2!, clockConfig(), stepBot, botDifficulty, secondSeer))}>
-          Start game vs Computer
-        </button>
-        <div className="solo-sealed">
-          <h3>Sealed practice</h3>
-          <p className="claude-hint">Open boosters and build a 24-spell, 12-site deck. The computer opens its own boosters and builds a deck too. Uses the difficulty and options above.</p>
-          <label>
-            Set{' '}
-            <select value={sealEdition} onChange={(e) => setSealEdition(e.target.value)}>
-              {['Random', 'Alpha', 'Beta', 'Arthurian Legends', 'Gothic'].map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </label>
-          <label>×<input type="number" min={1} max={12} value={sealPacks} onChange={(e) => setSealPacks(Math.min(12, Math.max(1, Number(e.target.value) || 6)))} style={{ width: '3.5em' }} /> boosters</label>
-          <button data-solo-sealed onClick={() => onSealedSolo(soloSealedCfg())}>🎴 Open boosters and build</button>
-          {lastSoloSealed && (
-            <button data-solo-sealed-continue title="Back to your last sealed pool and the deck you built from it, against the same computer deck. Uses the difficulty and options above." onClick={() => onSealedSolo({ ...soloSealedCfg(), edition: lastSoloSealed.cfg.edition, numPacks: lastSoloSealed.cfg.numPacks }, lastSoloSealed)}>
-              ↺ Continue my sealed deck ({lastSoloSealed.cfg.edition} ×{lastSoloSealed.cfg.numPacks})
+      <div className="home-layout">
+        <aside className="home-side">
+          <h1>Realmforge</h1>
+          <p className="subtitle">
+            <button className="linklike changelog-open" onClick={() => setShowChangelog(true)}>
+              📜 What’s new (v{CHANGELOG[0].version})
             </button>
-          )}
-        </div>
+          </p>
+          {/* ONE menu: each entry opens its section beside it, or goes straight to its screen */}
+          <nav className="home-menu" aria-label="Main menu">
+            <MenuItem icon="⚔" label="Play" desc="Against the computer, online, or two at one screen" current={section === 'play'} onClick={() => openSection('play')} />
+            <MenuItem icon="🎓" label="Learn & practice" desc="Lessons, puzzles, scenarios and replays" current={section === 'learn'} onClick={() => openSection('learn')} />
+            <MenuItem icon="📖" label="Decks" desc="Build, import and edit your decks" onClick={onDecks} />
+            <MenuItem icon="🎴" label="Collection & packs" desc="Your cards, and boosters to open" onClick={onCollection} />
+            <MenuItem icon="📊" label="Meta Lab" desc="The metagame and your testing log" onClick={onMetaLab} />
+            <MenuItem icon="⚙" label="Settings" desc="Sound, table view, the computer's pace" onClick={() => setShowSettings(true)} />
+            {achvGot > 0 && <MenuItem icon="🏆" label="Achievements" desc={`${achvGot} of ${achvTotal} earned`} onClick={() => setShowAchv(true)} />}
+            {isAdmin && onOpenBugs && <MenuItem icon="🐛" label="Bug reports" desc="Admin: review what players reported" onClick={onOpenBugs} />}
+          </nav>
+          <div className="panel account">
+            {username ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span>Signed in as <b>{username}</b> — your decks sync to your account.</span>
+                <button onClick={doLogout}>Log out</button>
+              </div>
+            ) : (
+              <div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <b>{authMode === 'register' ? 'Create account' : 'Sign in'}</b>
+                  <input value={authUser} onChange={(e) => setAuthUser(e.target.value)} placeholder="username" maxLength={24}
+                    onKeyDown={(e) => { if (e.key === 'Enter') void submitAuth() }} />
+                  <input type="password" value={authPass} onChange={(e) => setAuthPass(e.target.value)} placeholder="password"
+                    onKeyDown={(e) => { if (e.key === 'Enter') void submitAuth() }} />
+                  <button onClick={submitAuth} disabled={authBusy || !authUser.trim() || !authPass}>
+                    {authBusy ? '…' : authMode === 'register' ? 'Register' : 'Log in'}
+                  </button>
+                  <button className="linklike" onClick={() => { setAuthMode(authMode === 'register' ? 'login' : 'register'); setAuthMsg(null) }}>
+                    {authMode === 'register' ? 'have an account? Sign in' : 'new? Create account'}
+                  </button>
+                </div>
+                {authMsg && <div style={{ color: '#ff9a9a', fontSize: 13, marginTop: 6 }}>{authMsg}</div>}
+                <div style={{ fontSize: 12, opacity: 0.7, marginTop: 6 }}>Optional — you can play without an account; signing in saves your decks to the server.</div>
+              </div>
+            )}
+          </div>
+
+        </aside>
+
+        <main className="home-stage">
+          {username && !bugsDismissed && (() => {
+            const noted = myBugs.filter((b) => b.adminMessages.some((m) => !m.read))
+            if (!noted.length) return null
+            const label = (k: string) => k === 'solved' ? '✅ Bug solved' : k === 'notbug' ? '🚫 Not a bug' : '👀 Acknowledged'
+            return (
+              <div className="panel bug-notify" style={{ borderColor: '#caa94a' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <b>🐛 Update{noted.length > 1 ? 's' : ''} on your bug report{noted.length > 1 ? 's' : ''}</b>
+                  <button className="linklike" style={{ marginLeft: 'auto' }}
+                    onClick={() => { setBugsDismissed(true); void auth.markBugsRead() }}>Dismiss</button>
+                </div>
+                {noted.map((b) => {
+                  const last = [...b.adminMessages].reverse().find((m) => !m.read)!
+                  return (
+                    <div key={b.id} style={{ fontSize: 13, marginTop: 4 }}>
+                      <b>{label(last.kind)}</b> — <span style={{ opacity: 0.8 }}>“{b.message.slice(0, 60)}{b.message.length > 60 ? '…' : ''}”</span>
+                      {last.text && <div style={{ opacity: 0.9, marginTop: 2 }}>{last.text}</div>}
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
+
+          <section className={`home-sec ${section === 'play' ? 'on' : ''}`} data-home-section="play" aria-label="Play">
+            <div className="panel home-setup">
+              <h2>Your deck</h2>
+              <label>
+                Player name{' '}
+                {username ? (
+                  <span title="Signed in — online games use your account name"><b>{username}</b> <span style={{ opacity: 0.6, fontSize: 12 }}>(account)</span></span>
+                ) : (
+                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="name" maxLength={24} />
+                )}
+              </label>
+              <label>
+                {preconMode ? 'Precon' : 'Deck'}{' '}
+                {preconMode ? (
+                  <select data-precon-pick value={myPrecon.id} onChange={(e) => pickPrecon(e.target.value)}>{preconOptions}</select>
+                ) : (
+                  <select value={deckId} onChange={(e) => setDeckId(e.target.value)}>
+                    {decks.map((d) => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
+                    ))}
+                  </select>
+                )}
+              </label>
+              <div className="clockcfg">
+                <label>
+                  <input type="checkbox" checked={clockOn} onChange={(e) => setClockOn(e.target.checked)} /> ⏱ Clock
+                </label>
+                {clockOn && (
+                  <>
+                    <input type="number" min={0} value={baseMin} onChange={(e) => setBaseMin(Number(e.target.value))} style={{ width: '3.5em' }} /> min
+                    <span className="or">+</span>
+                    <input type="number" min={0} value={incSec} onChange={(e) => setIncSec(Number(e.target.value))} style={{ width: '3.5em' }} /> s/turn
+                    <button onClick={() => { setBaseMin(5); setIncSec(15) }}>5+15</button>
+                    <button onClick={() => { setBaseMin(15); setIncSec(30) }}>15+30</button>
+                    <button onClick={() => { setBaseMin(30); setIncSec(30) }}>30+30</button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="home-tabs" role="tablist" aria-label="How to play">
+              {([['computer', '🤖', 'Vs computer'], ['online', '🌐', 'Online'], ['hotseat', '👥', 'Hotseat']] as const).map(([key, icon, label]) => (
+                <button key={key} role="tab" aria-selected={playTab === key} data-home-tab={key} className={playTab === key ? 'on' : ''} onClick={() => setPlayTab(key)}>
+                  <span aria-hidden="true">{icon}</span> {label}
+                </button>
+              ))}
+            </div>
+            <div className={`panel home-pane ${playTab === 'computer' ? 'on' : ''}`} data-home-pane="computer" role="tabpanel">
+              <h2>Play vs Computer</h2>
+              <button
+                data-precon-mode
+                className={preconMode ? 'selected' : ''}
+                aria-pressed={preconMode}
+                title="Precon mode: play only the official preconstructed decks (Alpha, Beta, Gothic, and Frost Mage vs Lavamancer as work in progress) — vs the Computer, hotseat, and in precon rooms online."
+                onClick={() => { setPreconMode(!preconMode); if (!preconMode) setSealedMode(false) }}
+              >
+                🃏 Precon mode: {preconMode ? 'on' : 'off'}
+              </button>
+              {preconMode && (
+                <label>
+                  Your precon{' '}
+                  <select data-precon-pick-vs value={myPrecon.id} onChange={(e) => pickPrecon(e.target.value)}>{preconOptions}</select>
+                </label>
+              )}
+              <label>
+                Computer's {preconMode ? 'precon' : 'deck'}{' '}
+                {preconMode ? (
+                  <select data-precon-pick-b value={deck2?.id} onChange={(e) => setPreconBId(e.target.value)}>{preconOptions}</select>
+                ) : (
+                  <select value={deckBId} onChange={(e) => setDeckBId(e.target.value)}>
+                    {decks.map((d) => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
+                    ))}
+                  </select>
+                )}
+              </label>
+              <label title="Fast = an instant, casual opponent. Thinking = the strong search AI; it plans for up to 30s on its turn (a 'Computer is thinking…' indicator shows while it does — the game stays responsive).">
+                Difficulty{' '}
+                <select value={botDifficulty} onChange={(e) => setBotDifficulty(e.target.value as 'fast' | 'thinking' | 'claude')}>
+                  <option value="fast">🙂 Fast (casual)</option>
+                  <option value="thinking">🧠 Thinking (strong)</option>
+                  <option value="claude" disabled={!claude?.enabled}>✳ Claude (AI model){claude?.enabled ? '' : ' — not set up'}</option>
+                </select>
+              </label>
+              {botDifficulty === 'claude' && claude?.enabled && (
+                <>
+                  <p className="claude-hint">Claude ({claude.model}) chooses the computer's moves, with the search bot as its adviser and fallback. Expect 10–20 seconds on its turn; each turn uses your Anthropic API credit.</p>
+                  <label title="On: Claude is asked once per turn for the plan of the whole turn; targets, blocks and anything left over go to the search bot (about a quarter of the calls). Off: Claude is asked about everything.">
+                    <input type="checkbox" checked={economy} onChange={(e) => { setClaudeEconomy(e.target.checked); setEconomy(e.target.checked) }} /> 💲 Economy: ask Claude once per turn
+                  </label>
+                </>
+              )}
+              {claude && !claude.enabled && (
+                <p className="claude-hint">Claude opponent: {claude.reason ?? 'not available'}</p>
+              )}
+              <label title="The computer pauses after each of its actions until you click ▶ Next — a calmer pace to follow along.">
+                <input type="checkbox" checked={stepBot} onChange={(e) => setStepBot(e.target.checked)} /> ⏸ Step through the computer's turns
+              </label>
+              <label title="Optional rule — the player going SECOND (whoever that is at random) is granted the Seer avatar's peek on their first turn (turn 2).">
+                <input type="checkbox" checked={secondSeer} onChange={(e) => setSecondSeer(e.target.checked)} /> 🔮 second seer
+              </label>
+              <button className="home-go" disabled={!deck || !deck2} onClick={() => confirmStart(deck, (d) => onVsBot(d, deck2!, clockConfig(), stepBot, botDifficulty, secondSeer))}>
+                Start game vs Computer
+              </button>
+              <div className="solo-sealed">
+                <h3>Sealed practice</h3>
+                <p className="claude-hint">Open boosters and build a 24-spell, 12-site deck. The computer opens its own boosters and builds a deck too. Uses the difficulty and options above.</p>
+                <label>
+                  Set{' '}
+                  <select value={sealEdition} onChange={(e) => setSealEdition(e.target.value)}>
+                    {['Random', 'Alpha', 'Beta', 'Arthurian Legends', 'Gothic'].map((s) => <option key={s}>{s}</option>)}
+                  </select>
+                </label>
+                <label>×<input type="number" min={1} max={12} value={sealPacks} onChange={(e) => setSealPacks(Math.min(12, Math.max(1, Number(e.target.value) || 6)))} style={{ width: '3.5em' }} /> boosters</label>
+                <button data-solo-sealed onClick={() => onSealedSolo(soloSealedCfg())}>🎴 Open boosters and build</button>
+                {lastSoloSealed && (
+                  <button data-solo-sealed-continue title="Back to your last sealed pool and the deck you built from it, against the same computer deck. Uses the difficulty and options above." onClick={() => onSealedSolo({ ...soloSealedCfg(), edition: lastSoloSealed.cfg.edition, numPacks: lastSoloSealed.cfg.numPacks }, lastSoloSealed)}>
+                    ↺ Continue my sealed deck ({lastSoloSealed.cfg.edition} ×{lastSoloSealed.cfg.numPacks})
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className={`panel home-pane ${playTab === 'online' ? 'on' : ''}`} data-home-pane="online" role="tabpanel">
+              <h2>Play online</h2>
+              {username && myRooms.length > 0 && (
+                <div className="mygames">
+                  <b>🎮 Your games — rejoin from anywhere</b>
+                  {myRooms.map((r) => (
+                    <div key={r.id} className="mygames-row" data-mygame={r.id}>
+                      <span className="lobby-who">
+                        {r.mode === 'sealed' ? '🎴 ' : r.mode === 'precon' ? '🃏 ' : ''}{r.opponent ? `vs ${r.opponent}` : 'waiting for opponent'}
+                        {' · '}{r.inProgress ? 'in progress' : r.mode === 'sealed' ? 'building decks' : 'waiting'}
+                      </span>
+                      <button onClick={() => { remember(); onOnline('rejoin', username || name || 'Player', null, r.id) }}>↩ Rejoin</button>
+                      <button
+                        className="mygames-close"
+                        title="Close (delete) this room"
+                        onClick={async () => {
+                          setMyRooms((cur) => cur.filter((x) => x.id !== r.id)) // optimistic
+                          await auth.closeRoomById(r.id)
+                          refreshRooms()
+                        }}
+                      >✕</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="online-actions">
+                <button
+                  className="autobattle"
+                  disabled={!deck || preconMode}
+                  title={preconMode ? 'Matchmaking is Constructed only — turn off 🃏 Precon mode, or create a precon room' : 'Match with the next player looking for a game (Constructed, clock 25 + 30)'}
+                  onClick={() => confirmStart(deck, (d) => {
+                    remember()
+                    onOnline('matchmake', username || name || 'Player', d)
+                  })}
+                >
+                  ⚔ Find a battle
+                </button>
+                <span className="or">— or —</span>
+                <button onClick={() => setShowRoomOpts(true)}>Create room…</button>
+              </div>
+
+              <div className="joincode">
+                <span className="or">have a code?</span>
+                <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ROOM CODE" maxLength={4} style={{ width: '7em' }} />
+                <button
+                  disabled={(!deck && !sealedMode) || code.length !== 4}
+                  onClick={() => sealedMode
+                    ? (remember(), onSealed('join', username || name || 'Player 2', { code }))
+                    : confirmStart(deck, (d) => { remember(); onOnline('join', username || name || 'Player 2', d, code) })}
+                >
+                  Join by code
+                </button>
+                <button
+                  disabled={code.length !== 4}
+                  title="Watch a game (no deck needed)"
+                  onClick={() => onOnline('spectate', name || 'Spectator', null, code)}
+                >
+                  👁 Spectate
+                </button>
+              </div>
+
+              {initialRoomCode && (
+                <div className="roominvite" data-room-invite={initialRoomCode}>
+                  🔗 You’re invited to a room —{' '}
+                  <button
+                    disabled={!deck}
+                    title={deck ? undefined : 'Pick a deck first'}
+                    onClick={() => confirmStart(deck, (d) => { remember(); onOnline('join', username || name || 'Player 2', d, initialRoomCode) })}
+                  >
+                    Join
+                  </button>{' '}
+                  <button title="Watch (no deck needed)" onClick={() => onOnline('spectate', name || 'Spectator', null, initialRoomCode)}>👁 Spectate</button>
+                </div>
+              )}
+
+              <div className="lobby">
+                <div className="lobby-head">
+                  <b>Public rooms</b>
+                  <button onClick={refreshRooms}>⟳ Refresh</button>
+                </div>
+                {lobbyErr && <div className="jp-hint">{lobbyErr}</div>}
+                {rooms === null ? (
+                  <p style={{ opacity: 0.6 }}>Loading…</p>
+                ) : rooms.length === 0 ? (
+                  <p style={{ opacity: 0.6 }}>No public rooms right now — tick “public” and create one, or ⚔ find a battle.</p>
+                ) : (
+                  <div className="lobby-list" data-lobby>
+                    {rooms.map((r) => {
+                      const isSealed = r.mode === 'sealed'
+                      const isPrecon = r.mode === 'precon'
+                      // the deck you'd bring: a precon room always takes a precon (whatever mode you're in), a
+                      // constructed room your own deck
+                      const joinDeck = isPrecon ? myPrecon : userDeck
+                      return (
+                      <div key={r.id} className="lobby-row" data-room={r.id}>
+                        <span className="lobby-who">{r.origin === 'battle' ? '⚔ ' : ''}{r.host}{r.opponent ? ` vs ${r.opponent}` : ''}</span>
+                        <span className={`lobby-mode ${isSealed ? 'sealed' : isPrecon ? 'precon' : 'constructed'}`} title={isSealed ? `Sealed — ${r.sealed?.numPacks ?? '?'}× ${r.sealed?.edition ?? '?'}` : isPrecon ? 'Precon — each player picks an official precon' : 'Constructed (bring your own deck)'}>
+                          {isSealed ? `🎴 Sealed` : isPrecon ? '🃏 Precon' : '📖 Constructed'}
+                        </span>
+                        <span className="lobby-clock" title="Clock (min + s/turn)">⏱ {fmtClockCfg(r.clock)}</span>
+                        <span className="lobby-status">{r.inProgress ? 'in progress' : r.joinable ? 'waiting' : 'full'}</span>
+                        {r.joinable ? (
+                          isSealed ? (
+                            <button title="Join this sealed room (no deck needed — you'll open packs)" onClick={() => { remember(); onSealed('join', username || name || 'Player 2', { code: r.id }) }}>
+                              Join
+                            </button>
+                          ) : (
+                            <button
+                              disabled={!joinDeck}
+                              title={joinDeck ? undefined : 'Pick a deck first'}
+                              onClick={() => confirmStart(joinDeck, (d) => { remember(); onOnline('join', username || name || 'Player 2', d, r.id) }, isPrecon)}
+                            >
+                              Join
+                            </button>
+                          )
+                        ) : (
+                          <button title="Watch this game (no deck needed)" onClick={() => onOnline('spectate', name || 'Spectator', null, r.id)}>👁 Spectate</button>
+                        )}
+                      </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className={`panel home-pane ${playTab === 'hotseat' ? 'on' : ''}`} data-home-pane="hotseat" role="tabpanel">
+              <h2>Hotseat (two players, one screen)</h2>
+              <label>
+                Player 2 {preconMode ? 'precon' : 'deck'}{' '}
+                {preconMode ? (
+                  <select value={deck2?.id} onChange={(e) => setPreconBId(e.target.value)}>{preconOptions}</select>
+                ) : (
+                  <select value={deckBId} onChange={(e) => setDeckBId(e.target.value)}>
+                    {decks.map((d) => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
+                    ))}
+                  </select>
+                )}
+              </label>
+              <button className="home-go" disabled={!deck || !deck2} onClick={() => confirmStart(deck, (d) => onHotseat(d, deck2!, clockConfig(), secondSeer))}>
+                Start hotseat game
+              </button>
+            </div>
+          </section>
+
+          <section className={`home-sec ${section === 'learn' ? 'on' : ''}`} data-home-section="learn" aria-label="Learn and practice">
+            <div className="home-cards">
+              <button className="home-card home-tutorial" onClick={onTutorial}>
+                <span className="hc-icon" aria-hidden="true">🎓</span><b>Learn to play</b>
+                <span>15 lessons, one rule at a time, on a real board with a coach</span>
+              </button>
+              <button className="home-card home-puzzles" onClick={onPuzzles}>
+                <span className="hc-icon" aria-hidden="true">🧩</span><b>Puzzles</b>
+                <span>Win this turn: one board, one hand, a defender that finds every answer</span>
+              </button>
+              <button className="home-card" onClick={onScenarios}>
+                <span className="hc-icon" aria-hidden="true">🎬</span><b>Scenarios</b>
+                <span>Set up a board and play it out, or load one you saved</span>
+              </button>
+              <button className="home-card" onClick={onWatchReplay}>
+                <span className="hc-icon" aria-hidden="true">▶</span><b>Watch a replay</b>
+                <span>Step through a saved game move by move</span>
+              </button>
+            </div>
+          </section>
+        </main>
       </div>
 
-      <div className="panel">
-        <h2>Hotseat (two players, one screen)</h2>
-        <label>
-          Player 2 {preconMode ? 'precon' : 'deck'}{' '}
-          {preconMode ? (
-            <select value={deck2?.id} onChange={(e) => setPreconBId(e.target.value)}>{preconOptions}</select>
-          ) : (
-            <select value={deckBId} onChange={(e) => setDeckBId(e.target.value)}>
-              {decks.map((d) => (
-                <option key={d.id} value={d.id}>{d.name}</option>
-              ))}
-            </select>
-          )}
-        </label>
-        <button disabled={!deck || !deck2} onClick={() => confirmStart(deck, (d) => onHotseat(d, deck2!, clockConfig(), secondSeer))}>
-          Start hotseat game
-        </button>
-      </div>
+      <footer className="home-foot">
+        <div className="disclaimer">
+          <p>
+            Realmforge is an unofficial, non-commercial fan project. It is not affiliated
+            with, endorsed by, sponsored by, or associated with Erik's Curiosa Ltd, Curiosa, or
+            Sorcery: Contested Realm.
+          </p>
+          <p>
+            All card names, artwork, game rules, and related marks are the property of Erik's
+            Curiosa Ltd and used under nominative fair use to enable community play.
+          </p>
+          <p>
+            Card statistics used by the computer opponents: data from{' '}
+            <a href="https://playsorceryonline.com/" target="_blank" rel="noreferrer noopener">Play Sorcery Online</a>.
+          </p>
+          <p>
+            Games against the computer may be saved (decks and moves only, no account or personal details) to find
+            rules mistakes and improve the computer opponents.
+          </p>
+        </div>
+
+      </footer>
     </div>
+  )
+}
+
+/** One entry of the home menu: an icon, a name and a line on what it opens. `current` marks the open section. */
+function MenuItem({ icon, label, desc, current, onClick }: { icon: string; label: string; desc: string; current?: boolean; onClick: () => void }) {
+  return (
+    <button className={`home-mi ${current ? 'on' : ''}`} aria-current={current ? 'page' : undefined} onClick={onClick}>
+      <span className="mi-icon" aria-hidden="true">{icon}</span>
+      <span className="mi-text"><b>{label}</b><small>{desc}</small></span>
+      <span className="mi-chev" aria-hidden="true">›</span>
+    </button>
   )
 }
