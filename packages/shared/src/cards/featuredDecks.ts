@@ -1341,12 +1341,90 @@ export const featuredDecks: DeckList[] = [
       "Zap!": 1
     }
   },
+  // Air/Earth Imposter (PSO sleeper) (1 Dec 2026): theorycraft for testing. Meta Lab's #2 hole: 66.9% over 1,270
+  // Play Sorcery Online games (release through 30 Nov) and no tournament list anywhere. PSO's card stats for Imposter
+  // (8,190 games, every build) put the earth half of Earth/Fire Imposter and the air half of Air/Water Imposter in it,
+  // plus cards neither build's tournament lists play (Windmill, Pudge Butcher, Craterize, Atlas Wanderers, Tithe,
+  // Magic Missiles), which is most likely where Air/Earth differs. Copies follow those builds' tournament lists.
+  {
+    "name": "Air/Earth Imposter (PSO sleeper)",
+    "avatar": "Imposter",
+    "spellbook": {
+      "Archangel Michael": 1,
+      "Arjaro Exorcist": 2,
+      "Autumn Unicorn": 3,
+      "Earthquake": 2,
+      "Gargantula": 2,
+      "Kettletop Leprechaun": 3,
+      "Order of the White Wing": 3,
+      "Paladins of Bazia": 2,
+      "Root Spider": 3,
+      "Sister Stefánia": 1,
+      "Divine Healing": 2,
+      "Common Sense": 2,
+      "Bury": 1,
+      "Dispel": 1,
+      "Pudge Butcher": 2,
+      "Atlas Wanderers": 1,
+      "Craterize": 1,
+      "Tithe": 1,
+      "Gift of the Wolf": 1,
+      "Magic Missiles": 2,
+      "Town Priest": 1,
+      "Grapple Shot": 3,
+      "Whirling Blades": 2,
+      "Lightning Bolt": 2,
+      "Daperyll Vampire": 3,
+      "Highland Princess": 1,
+      "Blink": 2,
+      "The Black Plague": 1,
+      "Hounds of Ondaros": 2,
+      "Browse": 1,
+      "Arcane Barrage": 1,
+      "Chaos Twister": 1,
+      "Ring of Morrigan": 1,
+      "Key to the City": 1,
+      "Onyx Core": 1,
+      "Amethyst Core": 1
+    },
+    "atlas": {
+      "Windmill": 3,
+      "Fertile Earth": 3,
+      "Gnome Hollows": 3,
+      "Pebbled Paths": 3,
+      "Mount Ussar Sanctuary": 1,
+      "Pillar of Zeiros": 1,
+      "Wormelow Tump": 1,
+      "Boulevard of Bones": 1,
+      "Common Village": 1,
+      "Dark Tower": 1,
+      "Gothic Tower": 1,
+      "Lone Tower": 1,
+      "Wuthering Heights": 2,
+      "Mountain Peaks": 3,
+      "Mock Court": 2,
+      "Mirror Realm": 1,
+      "Valley of Delight": 2
+    },
+    "collection": {
+      "Avatar of Earth": 1,
+      "Avatar of Air": 1,
+      "Archimago": 1,
+      "Witch": 1,
+      "Deathspeaker": 1,
+      "Enchantress": 1,
+      "Pathfinder": 1,
+      "Sorcerer": 1,
+      "Interrogator": 1,
+      "Ironclad": 1
+    }
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
