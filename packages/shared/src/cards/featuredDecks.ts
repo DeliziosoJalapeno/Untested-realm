@@ -1569,12 +1569,84 @@ export const featuredDecks: DeckList[] = [
     },
     "source": "https://sorcerytcg.com/decks/cmsop4scu000c0ai56semj3yf"
   },
+  // Air/Earth Archimago (Sorcerers Summit) (1 Dec 2026): a Sorcerers Summit deck recommendation
+  // (https://sorcererssummit.com/deck-rec/cmwk34uun007908i9qjszzsim), as listed, for testing. Its page needs
+  // their API key, so the list was pasted by hand; the avatar (Archimago) was confirmed by the player, and its
+  // magic-heavy spellbook feeds Archimago's "banish three magics → cast a copy of one".
+  // Control: Kettletop Leprechaun, Root Spider and Gargantula behind Magic Missiles, Arcane Barrage, Earthquake
+  // and Craterize, with Landmass, Research and a Toolbox collection.
+  {
+    "name": "Air/Earth Archimago (Sorcerers Summit)",
+    "avatar": "Archimago",
+    "spellbook": {
+      "Kettletop Leprechaun": 4,
+      "Order of the White Wing": 3,
+      "Root Spider": 3,
+      "Gargantula": 2,
+      "Paladins of Bazia": 2,
+      "Archangel Michael": 1,
+      "Arcane Barrage": 2,
+      "Browse": 1,
+      "Divine Healing": 3,
+      "Terraform": 1,
+      "Tithe": 1,
+      "Blink": 4,
+      "Chart": 1,
+      "Common Sense": 4,
+      "Dispel": 1,
+      "Gift of the Wolf": 2,
+      "Lightning Bolt": 2,
+      "Magic Missiles": 4,
+      "Bury": 2,
+      "Landmass": 3,
+      "Research": 3,
+      "Cave-In": 2,
+      "Ball Lightning": 1,
+      "Earthquake": 2,
+      "When the Peaks Fell": 1,
+      "Craterize": 2,
+      "Ring of Morrigan": 1,
+      "Toolbox": 2
+    },
+    "atlas": {
+      "Dark Tower": 1,
+      "Fertile Earth": 2,
+      "Fields of Phyxis": 2,
+      "Gnome Hollows": 3,
+      "Gothic Tower": 1,
+      "Heirloom Lost": 1,
+      "Lone Tower": 1,
+      "Mirror Realm": 1,
+      "Mount Ussar Sanctuary": 1,
+      "Mountain Peaks": 3,
+      "Pebbled Paths": 2,
+      "Perilous Bridge": 2,
+      "Pillar of Zeiros": 1,
+      "Shallow Grave": 3,
+      "Sinkhole": 2,
+      "Windmill": 3,
+      "Wormelow Tump": 1
+    },
+    "collection": {
+      "Murder of Crows": 1,
+      "Dispel": 1,
+      "Bury": 1,
+      "Zap!": 1,
+      "Makeshift Barricade": 1,
+      "Research": 1,
+      "Landmass": 1,
+      "Gift of the Raven": 1,
+      "Displace": 1,
+      "Highgate Guide": 1
+    },
+    "source": "https://sorcererssummit.com/deck-rec/cmwk34uun007908i9qjszzsim"
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
