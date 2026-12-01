@@ -142,7 +142,7 @@ details+details{margin-top:8px}summary{cursor:pointer}details p{margin:8px 0 0}
 footer{color:var(--muted);font-size:.82rem}
 </style></head><body><main>
 <header>
-  <h1>Meta Lab · ${esc(r.target.name)}</h1>
+  <h1>Meta Lab</h1>
   <p class="lede">As of ${esc(r.asOf)} · window ${esc(r.window.from)} → ${esc(r.window.to)} · results lose half their weight every ${r.settings.halfLifeDays} days · momentum = share since ${esc(r.recentFrom)} vs before. Projected field blends top-cut presence, full-field presence, Play Sorcery Online share, momentum and article buzz.</p>
 </header>
 ${r.warnings.map((w) => `<p class="chip crit">${esc(w)}</p>`).join('')}

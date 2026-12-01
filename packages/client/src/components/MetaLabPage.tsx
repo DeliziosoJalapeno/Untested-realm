@@ -83,7 +83,7 @@ export default function MetaLabPage({ onBack, decks }: { onBack: () => void; dec
       <div className="db-toolbar">
         <button onClick={onBack}>← Back</button>
         <b>📊 Meta Lab</b>
-        <span className="jp-hint">Tournament metagame and preparation{report ? ` · ${report.target.name}` : ''}</span>
+        <span className="jp-hint">Tournament metagame and preparation</span>
         <span className="spacer" />
         <a className="ml-newtab" href="/meta" target="_blank" rel="noopener">Open in new tab ↗</a>
       </div>
