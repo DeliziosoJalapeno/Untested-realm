@@ -1,6 +1,6 @@
-import { registerScript } from '../registry'
+import { registerScript, type EffectAPI } from '../registry'
 import { getCard } from '../../db'
-import { effectCastSpell, casterCandidatesFor } from '../../../engine/casting'
+import { effectCastSpell, casterCandidatesFor, canPayForCopy } from '../../../engine/casting'
 import { zoneAccessToll } from '../../../engine/statics'
 import { pushLog, bumpManaSpent } from '../../../engine/effects'
 
@@ -19,21 +19,29 @@ registerScript('Archimago', {
       // can't pay it doesn't bother picking (the toll itself is charged at the commit, in pickBanish).
       const toll = zoneAccessToll(ctx.state)
       if (p.mana < toll) return ctx.log(`The Bureau of Occult Control demands (${toll}) for cemetery access.`)
+      // The copy pays its cost and meets its thresholds (FAQ), so only a magic you could pay for now (after
+      // the toll) can be echoed. Offering the rest banished three cards for a copy that then fizzled.
+      const castable = magics.filter((id) => canPayForCopy(ctx.state, ctx.controller, ctx.state.cards[id].name, toll).ok)
+      if (!castable.length) {
+        const why = canPayForCopy(ctx.state, ctx.controller, ctx.state.cards[magics[0]].name, toll).reason
+        return ctx.log(`None of the magics in your cemetery can be cast now, so nothing is banished (${why})`)
+      }
       // WHICH magic to echo is the player's choice (a specific card, so duplicates are unambiguous).
       // upTo:true → a "Take none" button lets you cancel the ability (cost is free, nothing committed).
       ctx.ask(
-        { kind: 'chooseCards', title: 'Echo which dead magic? (you pay its cost to cast the copy)', data: { cards: magics.map((id) => ctx.state.cards[id].name), pick: 1, upTo: true, skipLabel: '✕ Cancel' } },
+        { kind: 'chooseCards', title: `Echo which dead magic? (you pay its cost to cast the copy)${leftOut(ctx, magics, castable, toll)}`, data: { cards: castable.map((id) => ctx.state.cards[id].name), pick: 1, upTo: true, skipLabel: '✕ Cancel' } },
         'pickEcho',
-        { magics },
+        { magics, castable },
       )
     },
   }],
   conts: {
     pickEcho: (ctx, c, choice) => {
       const magics = c.magics as string[]
+      const offered = (c.castable as string[] | undefined) ?? magics // the echo choices (castable ones)
       const idx = Array.isArray(choice) ? choice[0] : choice
-      if (typeof idx !== 'number' || !magics[idx]) return
-      const echoId = magics[idx]
+      if (typeof idx !== 'number' || !offered[idx]) return
+      const echoId = offered[idx]
       const rest = magics.filter((id) => id !== echoId)
       // …and so are the TWO OTHER magics burned alongside it (was an arbitrary "first three").
       // upTo:true → "Take none" cancels (the cont below aborts unless exactly two are chosen).
@@ -54,6 +62,9 @@ registerScript('Archimago', {
       const toll = zoneAccessToll(ctx.state)
       if (p.mana < toll) return pushLog(ctx.state, ctx.controller, `The Bureau of Occult Control demands (${toll}) for cemetery access.`)
       const echoName = ctx.state.cards[echoId].name
+      // last check before anything is banished: the copy can still be paid for (mana may have changed)
+      const can = canPayForCopy(ctx.state, ctx.controller, echoName, toll)
+      if (!can.ok) return pushLog(ctx.state, ctx.controller, `Archimago can't echo ${echoName}, so nothing is banished: ${can.reason}`)
       for (const id of [echoId, ...others]) { // banish all three (the echoed one + the two chosen)
         p.cemetery = p.cemetery.filter((x) => x !== id)
         if (!p.banished.includes(id)) p.banished.push(id)
@@ -86,3 +97,11 @@ registerScript('Archimago', {
     },
   },
 })
+
+/** " Not now: Research (needs …)" for the magics left out of the echo choice because the copy can't be paid for */
+function leftOut(ctx: EffectAPI, magics: string[], castable: string[], toll: number): string {
+  const names = [...new Set(magics.filter((id) => !castable.includes(id)).map((id) => ctx.state.cards[id].name))]
+  if (!names.length) return ''
+  const why = canPayForCopy(ctx.state, ctx.controller, names[0], toll).reason ?? ''
+  return ` Not now: ${names.join(', ')}${why ? ` (${why.replace(/\.$/, '')})` : ''}.`
+}

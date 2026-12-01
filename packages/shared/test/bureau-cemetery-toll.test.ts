@@ -64,6 +64,7 @@ describe('Bureau of Occult Control tolls cemetery-reaching abilities', () => {
       placeSite(g, 0, 'Rustic Village', 2, 2)
       for (let i = 0; i < 3; i++) deadMinionInCemetery(g, 0, 'Minor Explosion')
       g.players[0].mana = 10
+      g.flow = { ...(g.flow ?? {}), noThreshold: { 0: g.turn } } as any // the copy pays its cost; waive its fire threshold
       act(g, 0, { t: 'activate', sourceId: av.id, ability: 'echo' })
       drain(g)
       return 10 - g.players[0].mana

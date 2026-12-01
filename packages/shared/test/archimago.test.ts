@@ -2,7 +2,7 @@
 // CHOOSES the magic to echo AND the two burned alongside it (was an arbitrary "first three"), then
 // the copy is CAST for real (never a token left in hand).
 import { describe, it, expect } from 'vitest'
-import { newGame, keepBoth, act, answer, giveMana, waiveThreshold, summonCard } from './helpers'
+import { newGame, keepBoth, act, answer, giveMana, waiveThreshold, summonCard, giveArtifact } from './helpers'
 import { avatarOf, type GameState, type PlayerId } from '../src'
 
 function toCemetery(g: GameState, player: PlayerId, name: string): string {
@@ -67,22 +67,36 @@ describe('Archimago echo', () => {
     expect(g.players[0].mana, 'the copy paid Divine Healing\'s (1) mana').toBe(manaBefore - 1)
   })
 
-  it('the echoed copy is BLOCKED when you cannot afford / meet thresholds (no free cast)', () => {
+  it('a copy you cannot pay for is not offered, and nothing is banished for it', () => {
     const g = newGame(); keepBoth(g)
     const avatar = avatarOf(g, 0)
     avatar.name = 'Archimago'; avatar.life = 10
     for (let i = 0; i < 3; i++) toCemetery(g, 0, 'Divine Healing')
-    // no mana + no threshold waiver → the copy cannot be cast; the avatar does NOT heal
+    // no mana + no threshold waiver → the copy could not be cast. Before, the three magics were banished
+    // anyway and the copy fizzled ("Research is not casting"); now the echo stops and says why.
     g.players[0].mana = 0
+    const cemBefore = [...g.players[0].cemetery]
 
     act(g, 0, { t: 'activate', sourceId: avatar.id, ability: 'echo' })
-    answer(g, [0])
-    answer(g, [0, 1])
 
-    expect(avatar.life, 'the copy could not be cast (no free heal)').toBe(10)
-    expect(g.players[0].banished.length, 'the three magics were still spent as the cost').toBe(3)
-    expect(g.players[0].hand.filter((id) => (g.cards[id] as any).isToken).length, 'no lingering token in hand').toBe(0)
-    expect(g.prompts.length, 'no dangling prompt').toBe(0)
+    expect(g.prompts.length, 'no choice is offered').toBe(0)
+    expect(g.players[0].cemetery, 'the cemetery is untouched').toEqual(cemBefore)
+    expect(g.players[0].banished.length, 'nothing banished').toBe(0)
+    expect(avatar.life).toBe(10)
+    expect(g.log.at(-1)?.msg).toMatch(/can be cast now, so nothing is banished/)
+    expect(g.players[0].hand.filter((id) => (g.cards[id] as any).isToken).length, 'no lingering probe or token in hand').toBe(0)
+  })
+
+  it('offers only the magics you can pay for, and names the ones left out', () => {
+    const g = newGame(); keepBoth(g)
+    const avatar = avatarOf(g, 0); avatar.name = 'Archimago'
+    toCemetery(g, 0, 'Research') // (3)
+    toCemetery(g, 0, 'Divine Healing') // (1)
+    toCemetery(g, 0, 'Divine Healing')
+    g.players[0].mana = 2; waiveThreshold(g, 0)
+    act(g, 0, { t: 'activate', sourceId: avatar.id, ability: 'echo' })
+    expect(g.prompts[0].data.cards, 'Research (3) is left out with only 2 mana').toEqual(['Divine Healing', 'Divine Healing'])
+    expect(g.prompts[0].title).toMatch(/Not now: Research/)
   })
 
   it('lets you choose WHICH two are banished alongside the echoed one', () => {
@@ -94,6 +108,7 @@ describe('Archimago echo', () => {
     const B = toCemetery(g, 0, 'Lightning Bolt')
     const C = toCemetery(g, 0, 'Raise Dead')
     const D = toCemetery(g, 0, 'Plague of Frogs') // NOT chosen → must survive
+    giveMana(g, 0, 20); waiveThreshold(g, 0) // the echoed copy pays its cost
 
     act(g, 0, { t: 'activate', sourceId: avatar.id, ability: 'echo' })
     answer(g, [0])    // echo A (index 0 of [A,B,C,D])
@@ -110,6 +125,7 @@ describe('Archimago echo', () => {
     const avatar = avatarOf(g, 0); avatar.name = 'Archimago'
     const p = g.players[0]
     for (let i = 0; i < 3; i++) toCemetery(g, 0, 'Divine Healing')
+    giveMana(g, 0, 5); waiveThreshold(g, 0) // payable, so the choice is offered
     const cemBefore = [...p.cemetery]
     act(g, 0, { t: 'activate', sourceId: avatar.id, ability: 'echo' })
     answer(g, []) // "✕ Cancel" (Take none) at the echo prompt
@@ -174,5 +190,43 @@ describe('Archimago — choose which spellcaster casts the copy', () => {
     expect(g.log.slice(before).some((l) => /casts Firebolts with Apprentice Wizard/i.test(l.msg)),
       'the copy was cast by the chosen spellcaster').toBe(true)
     expect(g.prompts.length).toBe(0)
+  })
+})
+
+// Ring of Morrigan on the Archimago: "whenever this unit casts a spell, it may deal 1 damage…". Its question
+// parks the echoed copy until it is answered, and the copy used to be deleted before it resolved, so an
+// echoed Lightning Bolt never dealt its damage (reported in play, twice in a row, with mana and air to spare).
+describe('Archimago echo with Ring of Morrigan', () => {
+  function setup(): { g: any; av: ReturnType<typeof avatarOf>; foe: any } {
+    const g: any = newGame(); keepBoth(g)
+    const av = avatarOf(g, 0); av.name = 'Archimago'
+    giveArtifact(g, av, 'Ring of Morrigan')
+    toCemetery(g, 0, 'Lightning Bolt'); toCemetery(g, 0, 'Lightning Bolt'); toCemetery(g, 0, 'Divine Healing')
+    giveMana(g, 0, 12); waiveThreshold(g, 0)
+    const foe = summonCard(g, 1, 'Gargantula', av.x, av.y === 0 ? 1 : av.y - 1)
+    act(g, 0, { t: 'activate', sourceId: av.id, ability: 'echo' })
+    answer(g, [0])    // echo a Lightning Bolt
+    answer(g, [0, 1]) // banish the other two
+    answer(g, { x: foe.x, y: foe.y }) // the Bolt's target location
+    expect(g.prompts[0]?.title, 'the Ring asks').toMatch(/Ring of Morrigan/)
+    return { g, av, foe }
+  }
+  const tokensLeft = (g: any) => Object.values(g.cards).filter((c: any) => c.isToken && c.name === 'Lightning Bolt').length
+
+  it('the echoed Bolt still deals its 3 when the Ring is skipped', () => {
+    const { g, foe } = setup()
+    answer(g, []) // no bleed
+    expect(g.units[foe.id].damage).toBe(3)
+    expect(tokensLeft(g), 'the copy vanished after resolving').toBe(0)
+    expect(g.prompts.length).toBe(0)
+  })
+
+  it('the Ring bleeds first, then the Bolt resolves', () => {
+    const { g, foe } = setup()
+    answer(g, [foe.id]) // the Ring: 1 damage
+    const order = g.log.map((e: any) => e.msg).filter((m: string) => /Gargantula (takes|dies)/.test(m))
+    expect(order, 'the Ring\'s 1, then the Bolt\'s 3: Gargantula (4) dies').toEqual(['Gargantula takes 1 damage.', 'Gargantula takes 3 damage.', expect.stringMatching(/^Gargantula dies/)])
+    expect(g.units[foe.id]).toBeUndefined()
+    expect(tokensLeft(g)).toBe(0)
   })
 })

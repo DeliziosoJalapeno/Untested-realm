@@ -1308,7 +1308,12 @@ export function resolvePendingCast(state: GameState): void {
   if (!p) return
   state.flow.pendingCast = undefined
   if (p.type === 'minion') summonCastMinion(state, p.cardId, p.castName, p.player, p.at, p.targets, p.extra, !!p.fromHand)
-  else if (p.type === 'magic') resolveMagicCast(state, p.cardId, p.castName, p.player, p.casterId, p.targets, p.at, p.extra, p.fromCemetery)
+  else if (p.type === 'magic') {
+    resolveMagicCast(state, p.cardId, p.castName, p.player, p.casterId, p.targets, p.at, p.extra, p.fromCemetery)
+    // a parked token COPY (finishEffectCast) vanishes now that it has resolved
+    const vanish: string[] = state.flow.vanishAfterCast ?? []
+    if (vanish.includes(p.cardId)) { state.flow.vanishAfterCast = vanish.filter((id) => id !== p.cardId); removeCastToken(state, p.cardId) }
+  }
   else if (p.type === 'artifact') resolveArtifactCast(state, p.cardId, p.castName, p.player, p.at, p.targets, p.extra)
   else if (p.type === 'aura') resolveAuraCast(state, p.cardId, p.castName, p.player, p.at, p.targets, p.extra)
 }
@@ -1869,6 +1874,27 @@ export function casterCandidatesFor(state: GameState, player: PlayerId, cardName
   return out
 }
 
+/** Could `player` cast a paid copy of `cardName` right now (its mana cost and thresholds, with `spend`
+ *  mana already gone), by any of their spellcasters? The same test an effect cast makes (pickEffectCaster),
+ *  run on a probe card that is removed again, so nothing changes. Archimago's echo asks first, so it never
+ *  banishes three magics for a copy that then fizzles. `reason` says why not, in the player's words. */
+export function canPayForCopy(state: GameState, player: PlayerId, cardName: string, spend = 0): CastCheck {
+  const probe = '__copyprobe__'
+  const p = state.players[player]
+  state.cards[probe] = { id: probe, name: cardName, owner: player, isToken: true } as any
+  p.hand.push(probe)
+  p.mana -= spend
+  try {
+    if (pickEffectCaster(state, player, probe) !== null) return { ok: true }
+    const why = canCast(state, player, probe, avatarOf(state, player).id).reason
+    return { ok: false, reason: why && why !== 'Card is not in your hand.' ? why : `${cardName} can't be cast right now.` }
+  } finally {
+    p.mana += spend
+    p.hand = p.hand.filter((id) => id !== probe)
+    delete state.cards[probe]
+  }
+}
+
 function removeCastToken(state: GameState, cardId: string): void {
   for (const p of state.players) {
     for (const zone of [p.hand, p.cemetery, p.banished]) {
@@ -2060,7 +2086,13 @@ function finishEffectCast(state: GameState, cardId: string, at?: { x: number; y:
     // resolved: only a FREE Magic COPY is a token — it vanishes, never to the cemetery. A PAID
     // collection-cast Magic (Silver Bullet / Toolbox / Malleus) is the real card and castSpell already
     // sent it to the cemetery, so it is left alone here.
-    removeCastToken(state, cardId)
+    // But a "whenever you cast" trigger that asks something (Ring of Morrigan, the Enchantress…) PARKS the
+    // copy's resolution until it is answered (resolvePendingCast). Removing the copy now left the parked
+    // spell with no card, so it never resolved (Archimago echoing Lightning Bolt with the Ring: no damage).
+    // A parked copy vanishes once it has resolved instead.
+    if ((state.flow?.pendingCast as { cardId?: string } | undefined)?.cardId === cardId) {
+      state.flow.vanishAfterCast = [...(state.flow.vanishAfterCast ?? []), cardId]
+    } else removeCastToken(state, cardId)
   }
   fireAfter(state, pc)
 }
