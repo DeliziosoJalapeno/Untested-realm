@@ -1489,12 +1489,92 @@ export const featuredDecks: DeckList[] = [
     },
     "source": "https://sorcerytcg.com/decks/cmtykon40000h0agmgzmoosyp"
   },
+  // Smoke Interrogator (1 Dec 2026): "Smoke Interrogator current list" from sorcerytcg.com
+  // (https://sorcerytcg.com/decks/cmsop4scu000c0ai56semj3yf), as published, for testing. Air/Fire Interrogator
+  // on the same Sissi Marksmen core as the Hex USQ list, but with Toolbox, Sinterfee, Gnarled Laborers, Hotwheel,
+  // Meat Hook, Monstrous Lion and Poison Nova where that list runs Lone Wolf, Phase Assassin, Barging Barghest
+  // and Thundering Giant; the collection is the pool its Toolbox fetches from.
+  {
+    "name": "Smoke Interrogator",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Amethyst Core": 1,
+      "Ruby Core": 1,
+      "Jihad": 1,
+      "Redmane Hyena": 2,
+      "Sinterfee": 3,
+      "Sissi Marksmen": 3,
+      "Snapjaw Raptor": 1,
+      "The Rack": 1,
+      "The White Death": 1,
+      "Toolbox": 3,
+      "War Horse": 3,
+      "Blaze of Glory": 1,
+      "Gnarled Laborers": 3,
+      "Grapple Shot": 2,
+      "Morgana le Fay": 1,
+      "Quarrelsome Kobolds": 3,
+      "Redcap Powries": 3,
+      "Sphere of Animosity": 2,
+      "Sturmgeist": 2,
+      "Fail-not Bow": 1,
+      "Gyre Hippogriffs": 3,
+      "Hotwheel": 3,
+      "Infiltrate": 2,
+      "Meat Hook": 2,
+      "Monstrous Lion": 2,
+      "Saracen Raiders": 3,
+      "Sir Balin": 1,
+      "Sir Lamorak": 1,
+      "Poison Nova": 2,
+      "Whirling Blades": 2,
+      "Balor of the Evil Eye": 1
+    },
+    "atlas": {
+      "Active Volcano": 2,
+      "City of Glass": 1,
+      "Cloud City": 1,
+      "Dark Tower": 1,
+      "Fields of Camlann": 1,
+      "Fields of Phyxis": 3,
+      "Funeral Pyre": 1,
+      "Kor Crematory": 1,
+      "Mobbed Court": 2,
+      "Mock Court": 2,
+      "Mountain Peaks": 2,
+      "Poisoned Well": 1,
+      "River of Blood": 1,
+      "River of Flame": 1,
+      "Ruins": 2,
+      "Spore Spouts": 2,
+      "Vast Desert": 2,
+      "Vindictive Nation": 2,
+      "Wuthering Heights": 2
+    },
+    "collection": {
+      "Just a Rock": 1,
+      "Second Wind": 1,
+      "Zap!": 1,
+      "Disenchant": 1,
+      "Displace": 1,
+      "Tactical Move": 1,
+      "Teleport": 1,
+      "Grapple Shot": 1,
+      "Minor Explosion": 1,
+      "Murder of Crows": 1
+    },
+    "art": {
+      "Mountain Peaks": "008-mountain_peaks-pd-s",
+      "Displace": "008-displace-pd-s"
+    },
+    "source": "https://sorcerytcg.com/decks/cmsop4scu000c0ai56semj3yf"
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
