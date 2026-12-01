@@ -51,6 +51,9 @@ import {
   cloneState,
   underEnemySiteEater,
   hostileSiteWeight,
+  maskChoices,
+  imposterMaskOf,
+  grantedAbilities,
   artifactController,
   legalTargetsFor,
   targetPickProblem,
@@ -551,6 +554,12 @@ function answerPrompt(state: GameState, me: PlayerId, prompt: any): Action {
       const pick: number = prompt.data?.pick ?? 1
       const total: number = (prompt.data?.cards ?? []).length
       if (total === 0) return answer([])
+      // the Imposter's mask: the face worth most on this board
+      if (/(^|:)imposter:don$/.test(prompt.cont ?? '')) {
+        const best = maskChoices(state, me)[0]
+        const i = best ? (prompt.data.cards as string[]).indexOf(best.name) : -1
+        return answer([i >= 0 ? i : 0])
+      }
       // pick the best `pick` cards for a hand/tutor grab, else the first N.
       return answer(Array.from({ length: Math.min(pick, total) }, (_, i) => i))
     }
@@ -1502,6 +1511,9 @@ function pickTargetFor(state: GameState, me: PlayerId, pick: TargetPick, picked:
  *  activate the first clearly-good ability. Conservative: skip life/self-sac
  *  costs and over-budget mana unless it secures lethal (lethal is handled
  *  separately in lethalAction). */
+/** the least a mask must be worth on this board for the Fast bot to pay (3) for it (bot/imposter.ts) */
+const MASK_MIN_WORTH = 6
+
 function tryActivateAbilities(state: GameState, me: PlayerId): Action | null {
   const p = state.players[me]
   const enemyAvatar = avatarOf(state, enemyOf(me))
@@ -1521,9 +1533,18 @@ function tryActivateAbilities(state: GameState, me: PlayerId): Action | null {
 
   for (const src of sources) {
     const script = getScript(src.name)
-    const abilities = [...(script?.abilities ?? []), ...trapSpring(state, me, src.id)]
+    // a masked Imposter has its mask's abilities too (Sorcerer's draw, Witch's curse)
+    const masked = src.name === 'Imposter' && state.units[src.id] ? grantedAbilities(state, state.units[src.id]) : []
+    const abilities = [...(script?.abilities ?? []), ...masked, ...trapSpring(state, me, src.id)]
     for (const ability of abilities) {
       if (ability.key === 'ranged') continue // handled in unitTurn / lethal
+      // the Imposter's mask: put one on when none is worn and one is worth it here (it costs (3) and
+      // the avatar is banished, so one worth little stays in the collection for later)
+      if (ability.key === 'imposter:mask') {
+        if (imposterMaskOf(state, me) || (ability.cost?.mana ?? 0) > p.mana || canActivate(state, me, src.id, ability.key) !== null) continue
+        if ((maskChoices(state, me)[0]?.worth ?? 0) >= MASK_MIN_WORTH) return { t: 'activate', sourceId: src.id, ability: ability.key, targets: [] }
+        continue
+      }
       // skip abilities with a life or self-sacrifice cost, or mana beyond spare.
       if (ability.cost?.life || ability.cost?.sacrificeSelf || ability.cost?.discardSpell) continue
       const manaCost = ability.cost?.mana ?? 0

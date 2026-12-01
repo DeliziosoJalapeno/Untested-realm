@@ -21,6 +21,7 @@ import { getCard } from '../cards/db'
 import { cardImpact } from '../cards/pso'
 import { getScript } from '../cards/scripts/registry'
 import { DEFAULT_WEIGHTS, type EvalWeights } from './eval.weights'
+import { imposterMaskOf, maskWorth } from './imposter'
 
 const ELEMENTS = ['air', 'earth', 'fire', 'water'] as const
 
@@ -505,6 +506,10 @@ function explainEvalRaw(state: GameState, me: PlayerId, w: EvalWeights): EvalBre
   terms.exposedSite = -w.exposedSite * predictedSiteLoss(state, me) // my sites the foe can raze (life + mana)
   terms.foeExposedSite = w.foeExposedSite * predictedSiteLoss(state, foe) // enemy sites I can raze
   { const h = hostileSiteBalance(state, me); if (h) terms.hostileSite = w.hostileSite * h }
+  // the Imposter's mask: what it gives on this board, mine minus theirs
+  { const mine = imposterMaskOf(state, me), theirs = imposterMaskOf(state, foe)
+    const v = (mine ? maskWorth(state, me, mine) : 0) - (theirs ? maskWorth(state, foe, theirs) : 0)
+    if (v) terms.imposterMask = w.imposterMask * v }
 
   // ── HOME TERRITORY: the 6 squares nearest your avatar — columns b–d (x 1–3), your two back rows.
   //    Fill your home before expanding; keep the enemy out of it; and around a Harbinger, respect the

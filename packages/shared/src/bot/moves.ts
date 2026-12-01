@@ -378,6 +378,8 @@ export function expandActions(state: GameState, player: PlayerId, opts?: { deadl
     for (const ab of [...abilities, ...granted]) {
       if (canActivate(state, me, src.id, ab.key) !== null) continue // engine says not usable → skip
       if (banAvatarTapAbility && src.id === avatarId && ab.cost.tap) continue // develop instead (< 4 sites)
+      // wear a mask until it cracks: swapping one still on spends (3) and an avatar for a small gain
+      if (ab.key === 'imposter:mask' && state.flow?.imposterMask?.[me]) continue
       // an ability that declares its targets up front (Coy Nixie's beckon, the Frost Mage's Encase) is only
       // legal WITH them. Opt-in (the puzzle solver needs every line; the search bot's tree is tuned without).
       // A site's or artifact's ability (Sinkhole's "destroy a nearby site") has no other route: it is never
