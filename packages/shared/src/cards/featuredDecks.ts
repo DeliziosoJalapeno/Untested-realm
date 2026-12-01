@@ -1419,12 +1419,82 @@ export const featuredDecks: DeckList[] = [
       "Ironclad": 1
     }
   },
+  // Burnt Toasties (1 Dec 2026): a Fire Necromancer list imported from sorcerytcg.com
+  // (https://sorcerytcg.com/decks/cmtykon40000h0agmgzmoosyp), as published, for testing. Against the Fire
+  // Necromancer above: Sinterfee, Onslaught, Rolling Boulder and Cave-In in place of Lava Flow, Màzuj Ifrit,
+  // two Firebolts and the one-ofs; the collection is the pool its Toolbox fetches from.
+  {
+    "name": "Burnt Toasties",
+    "avatar": "Necromancer",
+    "spellbook": {
+      "Ring of Morrigan": 1,
+      "Torshammar Trinket": 3,
+      "Exhume": 1,
+      "Firebolts": 2,
+      "Gift of the Serpent": 3,
+      "Jihad": 1,
+      "Redmane Hyena": 2,
+      "Sinterfee": 3,
+      "Toolbox": 2,
+      "Vile Imp": 4,
+      "War Horse": 3,
+      "Wild Fanatic": 3,
+      "Barging Barghest": 3,
+      "Colicky Dragonettes": 3,
+      "Onslaught": 3,
+      "Quarrelsome Kobolds": 3,
+      "Redcap Powries": 3,
+      "Cave-In": 2,
+      "Clamor of Harpies": 2,
+      "Infiltrate": 2,
+      "Rolling Boulder": 3,
+      "Saracen Raiders": 3,
+      "Siege Giant": 3,
+      "Poison Nova": 2
+    },
+    "atlas": {
+      "Arid Desert": 2,
+      "Boulevard of Bones": 2,
+      "Court of Equity": 2,
+      "Garden of Eden": 1,
+      "Mirror Realm": 1,
+      "Mobbed Court": 2,
+      "Red Desert": 2,
+      "Remote Desert": 3,
+      "Rift Valley": 2,
+      "River of Blood": 3,
+      "River of Flame": 1,
+      "Sinkhole": 2,
+      "Steppe": 2,
+      "Temple of Moloch": 1,
+      "Vast Desert": 1,
+      "Vesuvius": 1,
+      "Wuthering Heights": 2
+    },
+    "collection": {
+      "Dispel": 1,
+      "Firebolts": 1,
+      "Gift of the Serpent": 1,
+      "Boil": 1,
+      "Border Militia": 1,
+      "Bury": 1,
+      "Flame Strike": 1,
+      "Makeshift Barricade": 1,
+      "Minor Explosion": 1,
+      "Angry Mob": 1
+    },
+    "art": {
+      "Necromancer": "999-necromancer-d-f",
+      "Steppe": "008-steppe-pd-s"
+    },
+    "source": "https://sorcerytcg.com/decks/cmtykon40000h0agmgzmoosyp"
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
