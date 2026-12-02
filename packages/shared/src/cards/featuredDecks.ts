@@ -1726,7 +1726,8 @@ export const featuredDecks: DeckList[] = [
   // Air/Water with a light Earth splash for ramp. Interrogator draws a spell (or they pay 3 life) whenever an
   // ally strikes their Avatar, so: a wide curve of cheap evasive hitters (Voidwalk, Airborne, edge-crossers,
   // Ranged), ramp to deploy two a turn (Land Surveyor, Landmass, Overflow, Ferryman's Coin, the towers, Town),
-  // bounce for big blockers (Fey Changeling, Upwelling, Scatter, Riptide), and only 2 Uniques and no Elites
+  // bounce for big blockers (Fey Changeling, Upwelling, Scatter, Riptide), and only 3 Uniques (Ring of Morrigan,
+  // Ruler of Thul, The White Death: Ranged 3 shots at the Avatar feed Interrogator) and no Elites
   // (Court of Equity barely taxes it; Sinkhole answers it). Cards chosen on their own merits and Play Sorcery
   // Online's all-deck numbers, not on Interrogator's past results.
   {
@@ -1736,7 +1737,7 @@ export const featuredDecks: DeckList[] = [
       "Ring of Morrigan": 1,
       "Ferryman's Coin": 2,
       "Hauntless Head": 2,
-      "Sling Pixies": 1,
+      "The White Death": 1,
       "Sissi Marksmen": 3,
       "Forsaken": 3,
       "Jussi Puffins": 3,
