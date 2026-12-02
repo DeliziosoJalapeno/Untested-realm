@@ -1725,7 +1725,7 @@ export const featuredDecks: DeckList[] = [
   // IntExp (2 Dec 2026): the player's Interrogator experiment, rebuilt from "You Grab My A$$?! I Know Your Tricks!".
   // Air/Water with a light Earth splash for ramp. Interrogator draws a spell (or they pay 3 life) whenever an
   // ally strikes their Avatar, so: a wide curve of cheap evasive hitters (Voidwalk, Airborne, edge-crossers,
-  // Ranged), ramp to deploy two a turn (Land Surveyor, Landmass, Overflow, Ferryman's Coin, the towers, Town),
+  // Ranged, Lone Wolf cast with Stealth next to their Avatar; Headless Haunt's random teleport was cut after testing), ramp to deploy two a turn (Land Surveyor, Landmass, Overflow, Ferryman's Coin, the towers, Town),
   // bounce for big blockers (Fey Changeling, Upwelling, Scatter, Riptide), and only 3 Uniques (Ring of Morrigan,
   // Ruler of Thul, The White Death: Ranged 3 shots at the Avatar feed Interrogator) and no Elites
   // (Court of Equity barely taxes it; Sinkhole answers it). Cards chosen on their own merits and Play Sorcery
@@ -1749,8 +1749,8 @@ export const featuredDecks: DeckList[] = [
       "Lightning Bolt": 2,
       "Chain Lightning": 1,
       "Gibbous Nightgaunts": 3,
-      "Headless Haunt": 3,
-      "Phase Assassin": 2,
+      "Lone Wolf": 2,
+      "Phase Assassin": 3,
       "Fey Changeling": 3,
       "Landmass": 2,
       "Overflow": 2,
