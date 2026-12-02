@@ -75,10 +75,14 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
   const [importUrl, setImportUrl] = useState('')
   const [importing, setImporting] = useState(false)
   const [importMsg, setImportMsg] = useState<string | null>(null)
+  // 🔗 Add from sorcerytcg.com: paste a link, see the deck, name it, then add it to your decks
+  const [showLink, setShowLink] = useState(false)
+  const [linkPreview, setLinkPreview] = useState<{ deck: DeckList; name: string } | null>(null)
 
-  // Import a deck-list URL. `keepId` set → SYNC an existing deck in place (same id + your local name);
-  // omitted → a fresh import into a new deck (takes the source's name). Either way we stamp `source` so
-  // the deck stays linked for future syncs.
+  // Import a deck-list URL. `keepId` set → SYNC an existing deck in place (same id + your local name),
+  // saved at once. Omitted → a fresh import: the deck is fetched and PREVIEWED (avatar, counts, problems)
+  // with a name box prefilled from the source, and only saved when you press "Add to my decks". Either
+  // way we stamp `source` so the deck stays linked for future syncs.
   async function importFromUrl(url: string, keepId?: string) {
     if (!url.trim() || importing) return
     setImporting(true)
@@ -93,7 +97,8 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
         source: url.trim(), // remember where it came from → enables Sync
         ...(keepId ? { name: current.name, fromCollection: current.fromCollection, art: current.art } : {}), // sync keeps your local name/art/mode
       })
-      const saved = saveDeck(deck) // persist immediately (local + account)
+      if (!keepId) { setLinkPreview({ deck, name: deck.name }); return } // name it first (addPreviewed)
+      const saved = saveDeck(deck) // a sync persists immediately (local + account)
       setCurrent(structuredClone(saved))
       setDecks(loadDecks())
       const nSpell = Object.values(deck.spellbook).reduce((a, b) => a + b, 0)
@@ -108,6 +113,20 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
     }
   }
   const importDeckFromLink = () => importFromUrl(importUrl)
+  /** save the previewed deck under the chosen name and open it */
+  function addPreviewed() {
+    if (!linkPreview) return
+    const name = linkPreview.name.trim() || linkPreview.deck.name
+    const saved = saveDeck({ ...linkPreview.deck, name })
+    setCurrent(structuredClone(saved))
+    setDecks(loadDecks())
+    const n = (r: Record<string, number> | undefined) => Object.values(r ?? {}).reduce((a, b) => a + b, 0)
+    setImportMsg(`Added "${saved.name}" to your decks: ${n(saved.spellbook)} spells, ${n(saved.atlas)} sites${n(saved.collection) ? `, ${n(saved.collection)} in collection` : ''}.`)
+    setLinkPreview(null)
+    setImportUrl('')
+  }
+  const previewProblems = useMemo(() => (linkPreview ? validateDeck(linkPreview.deck).filter((p) => p.level === 'error') : []), [linkPreview])
+  const nameTaken = !!linkPreview && decks.some((d) => d.name.trim().toLowerCase() === (linkPreview.name.trim() || linkPreview.deck.name).toLowerCase())
   // Re-import the current deck from its source URL, matching upstream (sorcerytcg.com) changes in place.
   const syncDeck = () => { if (current.source && current.id) void importFromUrl(current.source, current.id) }
 
@@ -211,30 +230,70 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
             {importing ? 'Syncing…' : '🔄 Sync'}
           </button>
         )}
+        <button data-link-open className={showLink ? 'selected' : ''} onClick={() => { setShowLink(!showLink); setImportMsg(null) }} title="Paste a sorcerytcg.com deck link: see the deck, name it, and add it to your decks">🔗 Add from sorcerytcg.com</button>
         <button onClick={() => setShowImport(!showImport)}>Import / Export</button>
         <label className={`db-sleeved${isSleeved ? ' on' : ''}`} title="Mark this deck as built in paper. Its cards are then flagged in your other builds, so you can see which copies are already in a deck box.">
           <input type="checkbox" data-sleeved checked={isSleeved} onChange={(e) => setSleeved(current.name, e.target.checked)} /> 🧤 Sleeved in paper
         </label>
       </div>
 
-      {showImport && (
-        <div className="panel">
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+      {importMsg && !showLink && <div className="db-msg" data-link-msg>{importMsg}</div>}
+      {showLink && (
+        <div className="panel db-linkimport" data-link-import>
+          <h3 style={{ margin: '0 0 8px' }}>🔗 Add a deck from sorcerytcg.com</h3>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
             <input
+              data-link-url
               value={importUrl}
-              onChange={(e) => setImportUrl(e.target.value)}
+              autoFocus
+              onChange={(e) => { setImportUrl(e.target.value); setLinkPreview(null) }}
               onKeyDown={(e) => { if (e.key === 'Enter') void importDeckFromLink() }}
-              placeholder="Paste a sorcerytcg.com deck link (https://sorcerytcg.com/decks/…)"
-              style={{ flex: 1, padding: 6 }}
+              placeholder="Paste a sorcerytcg.com deck link (https://sorcerytcg.com/decks/…) or its id"
+              style={{ flex: '1 1 320px', padding: 6 }}
             />
-            <button onClick={importDeckFromLink} disabled={importing || !importUrl.trim()}>
-              {importing ? 'Importing…' : 'Import deck'}
+            <button data-link-fetch onClick={importDeckFromLink} disabled={importing || !importUrl.trim()}>
+              {importing ? 'Fetching…' : 'Fetch deck'}
             </button>
           </div>
-          <div style={{ fontSize: 12, marginBottom: 8, opacity: 0.7 }}>
-            Note: only <b>public</b> decks can be imported — set the deck's visibility to public on its source site first.
+          {!linkPreview && (
+            <div style={{ fontSize: 12, marginBottom: 8, opacity: 0.7 }}>
+              Only <b>public</b> decks can be fetched: set the deck's visibility to public on sorcerytcg.com first.
+            </div>
+          )}
+          {linkPreview && (() => {
+            const d = linkPreview.deck
+            const n = (r: Record<string, number> | undefined) => Object.values(r ?? {}).reduce((a, b) => a + b, 0)
+            return (
+              <div className="db-linkpreview" data-link-preview>
+                <p style={{ margin: '0 0 8px' }}>
+                  <b>{d.name}</b>{d.avatar ? <> · {d.avatar}</> : null} · {n(d.spellbook)} spells · {n(d.atlas)} sites{n(d.collection) ? ` · ${n(d.collection)} in collection` : ''}
+                  {previewProblems.length > 0
+                    ? <span style={{ color: '#ffb36b' }}> · {previewProblems.length} problem{previewProblems.length === 1 ? '' : 's'} to fix after adding ({previewProblems[0].msg}{previewProblems.length > 1 ? '…' : ''})</span>
+                    : <span style={{ color: '#8fd39b' }}> · ready to play</span>}
+                </p>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  Name
+                  <input data-link-name value={linkPreview.name} maxLength={60} style={{ flex: '1 1 240px', padding: 6 }}
+                    onChange={(e) => setLinkPreview({ ...linkPreview, name: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === 'Enter') addPreviewed() }} />
+                </label>
+                {nameTaken && <div style={{ fontSize: 12, color: '#ffb36b', marginTop: 4 }}>You already have a deck with this name; this adds a second one.</div>}
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  <button data-link-add className="db-add" onClick={addPreviewed}>Add to my decks</button>
+                  <button onClick={() => setLinkPreview(null)}>Cancel</button>
+                </div>
+              </div>
+            )
+          })()}
+          {importMsg && <div data-link-msg style={{ fontSize: 13, marginTop: 8, opacity: 0.9 }}>{importMsg}</div>}
+        </div>
+      )}
+
+      {showImport && (
+        <div className="panel">
+          <div style={{ fontSize: 12, marginBottom: 8, opacity: 0.75 }}>
+            Paste a deck list to replace this deck's cards, or copy this one out. To add a deck from a sorcerytcg.com link, use <b>🔗 Add from sorcerytcg.com</b> above.
           </div>
-          {importMsg && <div style={{ fontSize: 13, marginBottom: 8, opacity: 0.9 }}>{importMsg}</div>}
           <textarea rows={8} value={importText || deckToText(current)} onChange={(e) => setImportText(e.target.value)} style={{ width: '100%' }} />
           <button
             onClick={() => {

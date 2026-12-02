@@ -3499,3 +3499,10 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 @media (max-width: 560px) { .home-cards { grid-template-columns: minmax(0, 1fr); } }
 /* the room code box fits its placeholder */
 .home .joincode input { width: 9em !important; }
+
+/* deck builder: add a deck from a sorcerytcg.com link (fetch → preview and name → add) */
+.db-linkimport { border-color: rgba(214, 170, 100, 0.45); }
+.db-linkpreview { padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(214, 170, 100, 0.25); }
+.deckbuilder button.db-add { font-weight: 700; color: #2a1c08; background: linear-gradient(#f0cf7f, #c9962e); border: 1px solid #f6dc95; }
+.deckbuilder button.db-add:hover:not(:disabled) { background: linear-gradient(#f7dc97, #d6a33a); }
+.db-msg { margin: 6px 0; font-size: 13px; opacity: .9; }
