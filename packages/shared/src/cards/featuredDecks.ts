@@ -1722,12 +1722,83 @@ export const featuredDecks: DeckList[] = [
     },
     "source": "https://sorcerytcg.com/decks/cmwml1ev100ob08jpwynqg9pk"
   },
+  // IntExp (2 Dec 2026): the player's Interrogator experiment, rebuilt from "You Grab My A$$?! I Know Your Tricks!".
+  // Air/Water with a light Earth splash for ramp. Interrogator draws a spell (or they pay 3 life) whenever an
+  // ally strikes their Avatar, so: a wide curve of cheap evasive hitters (Voidwalk, Airborne, edge-crossers,
+  // Ranged), ramp to deploy two a turn (Land Surveyor, Landmass, Overflow, Ferryman's Coin, the towers, Town),
+  // bounce for big blockers (Fey Changeling, Upwelling, Scatter, Riptide), and only 2 Uniques and no Elites
+  // (Court of Equity barely taxes it; Sinkhole answers it). Cards chosen on their own merits and Play Sorcery
+  // Online's all-deck numbers, not on Interrogator's past results.
+  {
+    "name": "IntExp",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Ring of Morrigan": 1,
+      "Ferryman's Coin": 2,
+      "Hauntless Head": 2,
+      "Sling Pixies": 1,
+      "Sissi Marksmen": 3,
+      "Forsaken": 3,
+      "Jussi Puffins": 3,
+      "Cloud Spirit": 2,
+      "Land Surveyor": 3,
+      "Toolbox": 2,
+      "Riptide": 3,
+      "Blink": 2,
+      "Lightning Bolt": 2,
+      "Chain Lightning": 1,
+      "Gibbous Nightgaunts": 3,
+      "Headless Haunt": 3,
+      "Phase Assassin": 2,
+      "Fey Changeling": 3,
+      "Landmass": 2,
+      "Overflow": 2,
+      "Research": 2,
+      "Scatter": 1,
+      "Gyre Hippogriffs": 3,
+      "Ruler of Thul": 1,
+      "Upwelling": 2,
+      "Thunderstorm": 2,
+      "Daperyll Vampire": 3,
+      "Whirling Blades": 1
+    },
+    "atlas": {
+      "Windmill": 3,
+      "Lighthouse": 3,
+      "Aqueduct": 2,
+      "Lone Tower": 1,
+      "Dark Tower": 1,
+      "Gothic Tower": 1,
+      "Wuthering Heights": 2,
+      "Troll Bridge": 3,
+      "Deep Sea": 3,
+      "Tadpole Pool": 1,
+      "Innsmouth Dock": 1,
+      "Rustic Village": 2,
+      "Common Village": 2,
+      "Town": 2,
+      "Mirror Realm": 1,
+      "Sinkhole": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Lightning Bolt": 1,
+      "Blink": 1,
+      "Riptide": 1,
+      "Displace": 1,
+      "Disenchant": 1,
+      "Drown": 1,
+      "Research": 1,
+      "Return to Nature": 1,
+      "Arc Lightning": 1
+    }
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)', 'You Grab My A$$?! I Know Your Tricks!'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
