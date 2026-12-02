@@ -3776,6 +3776,9 @@ function GameInner({
             )
           )}
           {replayMsg && <p className="replay-savemsg">{replayMsg}</p>}
+          {session.onRematch && (
+            <button className="rematch-btn" data-rematch title="Play again with the same decks and settings, freshly shuffled" onClick={session.onRematch}>↻ Rematch</button>
+          )}
           <button onClick={onLeave}>{session.leaveLabel ?? 'Back to menu'}</button>
         </div>
       )}

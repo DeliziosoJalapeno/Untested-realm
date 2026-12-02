@@ -105,6 +105,8 @@ export interface Session {
   botDifficulty?: 'fast' | 'thinking' | 'claude'
   /** what the button on the game-over panel says (default: Back to menu) */
   leaveLabel?: string
+  /** the game-over screen's ↻ Rematch: the same decks and settings again, freshly shuffled (games on this device) */
+  onRematch?: () => void
   // ---- rematch (online): the post-game "play again?" offer + the deck-selection lobby ----
   /** answer the offer (both seats yes → rematch starts from deck selection) */
   rematchVote?: (yes: boolean) => void
@@ -789,6 +791,7 @@ export default function App() {
     const decks: [DeckList, DeckList] = [withCollection(deckA), withCollection(deckB)]
     const state = createGame(decks, ['Player 1', 'Player 2'], seed, first, clock, { secondSeer })
     beginHotseatState(state)
+    setSession((cur) => (cur ? { ...cur, onRematch: () => startHotseat(deckA, deckB, clock, secondSeer) } : cur))
     recordingRef.current = startReplay('hotseat', decks, ['Player 1', 'Player 2'], seed, first, clock, secondSeer)
   }
 
@@ -1046,7 +1049,7 @@ export default function App() {
     keepSealedDeck(deck)
     startVsBot(mine, s.botDeck, s.cfg.clock, s.cfg.stepBot, s.cfg.difficulty, s.cfg.secondSeer)
     sealedReturnRef.current = true // leaving this game goes back to the deck, not the home page
-    setSession((cur) => (cur ? { ...cur, leaveLabel: '✎ Edit deck and play again', matchup: undefined } : cur)) // sealed practice isn't constructed testing
+    setSession((cur) => (cur ? { ...cur, leaveLabel: '✎ Edit deck and play again', matchup: undefined, onRematch: () => playSealedSolo(deck) } : cur)) // sealed practice isn't constructed testing
   }
 
   function startVsBot(myDeck: DeckList, botDeck: DeckList, clock: ClockConfig | null = null, stepBot = false, difficulty: 'fast' | 'thinking' | 'claude' = 'fast', secondSeer = false) {
@@ -1068,6 +1071,7 @@ export default function App() {
       stepBot,
       botDifficulty: difficulty,
       matchup: { decks: [myDeck, botDeck], startedAt: Date.now() },
+      onRematch: () => startVsBot(myDeck, botDeck, clock, stepBot, difficulty, secondSeer),
       requestUndo: () => askLocalUndo('bot'), // asked first; the computer refuses only a take-back that would hide what was revealed
       onSaveReplay: saveReplay,
       onReportBug: reportBugLocal,

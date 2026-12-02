@@ -35,6 +35,14 @@ describe('Atlantean Fate Genesis on Ordinary sites', () => {
     expect(g.artifacts.al.region).toBe('surface')
   })
 
+  it('says in the log why a minion on an Ordinary land site is spared', () => {
+    const g: any = newGame(); keepBoth(g)
+    cast(g)
+    const msgs = g.log.map((e: any) => e.msg)
+    expect(msgs).toContain("Bone Jumble stands on Rustic Village, an Ordinary land site — it can't be submerged.")
+    expect(msgs.filter((m: string) => /can't be submerged/.test(m)), 'only the spared minion, not the water-site ones').toHaveLength(1)
+  })
+
   it('submerges what is atop a flooded non-Ordinary site', () => {
     const g: any = newGame(); keepBoth(g)
     const { volcanoKelpie } = cast(g)

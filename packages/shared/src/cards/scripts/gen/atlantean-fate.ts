@@ -1,6 +1,6 @@
 import { registerScript } from '../registry'
 import { pushLog, applyFlood, notifySiteInterference } from '../../../engine/effects'
-import { siteAt } from '../../../engine/grid'
+import { siteAt, unitsAt } from '../../../engine/grid'
 import { submergeOccupantsAt } from '../multi-card-utils/burrow-occupants'
 import { siteRarity, terrainAt } from '../../../engine/statics'
 
@@ -26,7 +26,16 @@ registerScript('Atlantean Fate', {
       }
       // FAQ: the Genesis submerges atop EVERY site in the area, Ordinary ones included — but only a
       // water site can be submerged into: an Ordinary land site stays dry, so what's atop it stays put
-      if (!site || terrainAt(ctx.state, sq.x, sq.y) !== 'water') continue
+      if (!site) continue
+      if (terrainAt(ctx.state, sq.x, sq.y) !== 'water') {
+        // say why a minion here is spared: an Ordinary land site isn't flooded, and nothing can be
+        // submerged into land (the Genesis only reaches minions on water sites)
+        for (const u of unitsAt(ctx.state, sq.x, sq.y, 'surface')) {
+          if (u.isAvatar) continue
+          pushLog(ctx.state, u.controller, `${u.name} stands on ${site.name}, ${siteRarity(ctx.state, site) === 'Ordinary' ? 'an Ordinary land site' : 'a land site'} — it can't be submerged.`)
+        }
+        continue
+      }
       submergeOccupantsAt(ctx.state, sq.x, sq.y, ctx.controller) // minions with their cargo, and every artifact here
     }
     pushLog(ctx.state, null, 'The fate of Atlantis comes for these lands.')

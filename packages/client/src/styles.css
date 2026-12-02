@@ -3593,3 +3593,7 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .logdivider { margin: 6px 0 2px; padding-top: 4px; border-top: 1px dashed #343a55; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #7f879f; }
 .logdivider:first-child { margin-top: 0; border-top: none; }
 .loghalf .logempty { color: #6f7690; font-style: italic; font-size: 12px; padding: 4px 0; }
+
+/* the game-over screen's ↻ Rematch: the main way on */
+.gameover .rematch-btn { font: 700 16px 'Cinzel', Georgia, serif; letter-spacing: .04em; padding: 10px 22px; color: #2a1c08; background: linear-gradient(#f0cf7f, #c9962e); border: 1px solid #f6dc95; border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); cursor: pointer; }
+.gameover .rematch-btn:hover { background: linear-gradient(#f7dc97, #d6a33a); }
