@@ -3597,3 +3597,42 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 /* the game-over screen's ↻ Rematch: the main way on */
 .gameover .rematch-btn { font: 700 16px 'Cinzel', Georgia, serif; letter-spacing: .04em; padding: 10px 22px; color: #2a1c08; background: linear-gradient(#f0cf7f, #c9962e); border: 1px solid #f6dc95; border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); cursor: pointer; }
 .gameover .rematch-btn:hover { background: linear-gradient(#f7dc97, #d6a33a); }
+
+/* ── 📦 Card packages (deck builder) ── */
+.db-pkgpanel { border-color: rgba(214, 170, 100, 0.45); }
+.db-pkg-sub { font-weight: 400; font-size: 12px; opacity: .7; margin-left: 6px; }
+.db-pkg-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.db-pkg-list { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; padding-right: 4px; }
+.db-pkg { border: 1px solid rgba(214, 170, 100, 0.22); border-radius: 10px; background: rgba(0, 0, 0, 0.22); }
+.db-pkg.open { border-color: rgba(214, 170, 100, 0.55); }
+.deckbuilder button.db-pkg-head { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; cursor: pointer; color: inherit; }
+.deckbuilder button.db-pkg-head:hover { background: rgba(214, 170, 100, 0.08); }
+.db-pkg-icon { font-size: 22px; width: 28px; text-align: center; flex: none; }
+.db-pkg-title { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.db-pkg-summary { font-size: 12px; opacity: .75; }
+.db-pkg-meta { display: flex; align-items: center; gap: 8px; flex: none; font-size: 12px; flex-wrap: wrap; justify-content: flex-end; max-width: 45%; }
+.db-pkg-badge { padding: 1px 7px; border-radius: 999px; font-size: 11px; white-space: nowrap; }
+.db-pkg-badge.avatar { background: rgba(240, 207, 127, 0.2); color: #f0cf7f; border: 1px solid rgba(240, 207, 127, 0.5); }
+.db-pkg-badge.new { background: rgba(255, 179, 107, 0.12); color: #ffb36b; border: 1px solid rgba(255, 179, 107, 0.4); }
+.db-pkg-els { display: inline-flex; gap: 4px; white-space: nowrap; }
+.db-pkg-size { opacity: .7; white-space: nowrap; }
+.db-pkg-imp { font-variant-numeric: tabular-nums; opacity: .85; }
+.db-pkg-imp.pos { color: #8fd39b; }
+.db-pkg-imp.neg { color: #ff9b8a; }
+.db-pkg-body { padding: 0 12px 10px 48px; }
+.db-pkg-notes { margin: 0 0 8px; font-size: 13px; line-height: 1.45; opacity: .9; }
+.db-pkg-cards { list-style: none; margin: 0 0 8px; padding: 0; columns: 2 260px; column-gap: 18px; font-size: 13px; }
+.db-pkg-cards li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; break-inside: avoid; cursor: default; }
+.db-pkg-cards li:hover { color: #f0cf7f; }
+.db-pkg-cardnote { display: inline-flex; gap: 8px; opacity: .85; white-space: nowrap; }
+.db-pkg-cardnote .ok { color: #8fd39b; }
+.db-pkg-cardnote .warn { color: #ffb36b; }
+.db-pkg-coll { opacity: .6; font-size: 11px; }
+.db-pkg-actions { display: flex; gap: 8px; }
+.db-pkg-credit { margin-top: 8px; font-size: 11px; opacity: .6; }
+.db-pkg-msg { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .db-pkg-head { flex-wrap: wrap; }
+  .db-pkg-meta { max-width: 100%; justify-content: flex-start; padding-left: 38px; }
+  .db-pkg-body { padding-left: 12px; }
+}

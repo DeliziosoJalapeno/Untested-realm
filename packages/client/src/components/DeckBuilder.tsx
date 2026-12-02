@@ -9,7 +9,9 @@ import {
   parseDeckText,
   printingsFor,
   validateDeck,
+  applyPackage,
   type CardDef,
+  type CardPackage,
   type DeckList,
 } from '@sorcery/shared'
 import { loadDecks, saveDeck, deleteDeckById, newDeckId } from '../App'
@@ -18,6 +20,7 @@ import { ArtProvider, artCtxFromMap } from '../art'
 import { useMobileMode } from '../mobile'
 import CardImg, { CardHover } from './CardImg'
 import DeckStats from './DeckStats'
+import PackagePicker from './PackagePicker'
 import CardSearch from './CardSearch'
 import { cardsInSleeved, describeInUse, loadSleeved, setSleeved, subscribeSleeved } from '../paperDecks'
 
@@ -77,6 +80,11 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
   const [importMsg, setImportMsg] = useState<string | null>(null)
   // 🔗 Add from sorcerytcg.com: paste a link, see the deck, name it, then add it to your decks
   const [showLink, setShowLink] = useState(false)
+  // 📦 Packages: the panel, and the deck as it was before the last package was added (for Undo)
+  const [showPackages, setShowPackages] = useState(false)
+  const [pkgUndo, setPkgUndo] = useState<{ before: DeckList; name: string; added: number } | null>(null)
+  // switching to another deck drops the Undo, so it can't put the wrong deck back
+  useEffect(() => { setPkgUndo((u) => (u && u.before.id === current.id ? u : null)) }, [current.id])
   const [linkPreview, setLinkPreview] = useState<{ deck: DeckList; name: string } | null>(null)
 
   // Import a deck-list URL. `keepId` set → SYNC an existing deck in place (same id + your local name),
@@ -185,6 +193,13 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
     setCurrent(next)
   }
 
+  function addPackage(pkg: CardPackage) {
+    const next = applyPackage(current, pkg)
+    const total = (d: DeckList) => [d.spellbook, d.atlas, d.collection ?? {}].reduce((n, r) => n + Object.values(r).reduce((a, b) => a + b, 0), 0)
+    setPkgUndo({ before: current, name: pkg.name, added: total(next) - total(current) })
+    setCurrent(next)
+  }
+
   function removeCard(zone: 'spellbook' | 'atlas' | 'collection', name: string) {
     const next = structuredClone(current)
     const pile = zone === 'collection' ? (next.collection = { ...(next.collection ?? {}) }) : next[zone]
@@ -231,6 +246,7 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
           </button>
         )}
         <button data-link-open className={showLink ? 'selected' : ''} onClick={() => { setShowLink(!showLink); setImportMsg(null) }} title="Paste a sorcerytcg.com deck link: see the deck, name it, and add it to your decks">🔗 Add from sorcerytcg.com</button>
+        <button data-pkg-open className={showPackages ? 'selected' : ''} onClick={() => setShowPackages(!showPackages)} title="Add a ready-made group of cards: Fire Charge rush, North–South edge crossers, Archimago's magics, removal, sites and more">📦 Packages</button>
         <button onClick={() => setShowImport(!showImport)}>Import / Export</button>
         <label className={`db-sleeved${isSleeved ? ' on' : ''}`} title="Mark this deck as built in paper. Its cards are then flagged in your other builds, so you can see which copies are already in a deck box.">
           <input type="checkbox" data-sleeved checked={isSleeved} onChange={(e) => setSleeved(current.name, e.target.checked)} /> 🧤 Sleeved in paper
@@ -286,6 +302,20 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
             )
           })()}
           {importMsg && <div data-link-msg style={{ fontSize: 13, marginTop: 8, opacity: 0.9 }}>{importMsg}</div>}
+        </div>
+      )}
+
+      {pkgUndo && (
+        <div className="db-msg db-pkg-msg" data-pkg-msg>
+          📦 Added <b>{pkgUndo.name}</b>: {pkgUndo.added} card{pkgUndo.added === 1 ? '' : 's'}. Save to keep it.{' '}
+          <button data-pkg-undo onClick={() => { setCurrent(pkgUndo.before); setPkgUndo(null) }}>Undo</button>
+          <button title="Dismiss" onClick={() => setPkgUndo(null)}>✕</button>
+        </div>
+      )}
+      {showPackages && (
+        <div className="panel db-pkgpanel" data-pkg-panel>
+          <h3 style={{ margin: '0 0 8px' }}>📦 Card packages <span className="db-pkg-sub">groups of cards that do one job together. Open one to see what it adds, then add it in one click.</span></h3>
+          <PackagePicker deck={current} onAdd={addPackage} onHover={setHover} />
         </div>
       )}
 

@@ -37,6 +37,16 @@ const RARITY_LIMIT: Record<string, number> = {
   Unique: 1,
 }
 
+/** The most copies of `name` this deck may hold in a zone: the rarity limit (Ordinary 4, Exceptional 3, Elite 2,
+ *  Unique 1), 1 for sites when the avatar's atlas can't hold duplicates, no limit for cards exempt from it. */
+export function deckCopyLimit(avatar: string, name: string, zone: 'spellbook' | 'atlas' = 'spellbook'): number {
+  const def = findCard(name)
+  if (!def) return 0
+  if (getScript(name)?.deckLimitExempt) return Infinity
+  if (zone === 'atlas' && getScript(avatar)?.atlasNoDuplicates) return 1
+  return RARITY_LIMIT[def.rarity ?? ''] ?? 4
+}
+
 export interface DeckProblem {
   level: 'error' | 'warning'
   msg: string
