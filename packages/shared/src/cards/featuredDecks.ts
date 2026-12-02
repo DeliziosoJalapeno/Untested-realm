@@ -1727,7 +1727,8 @@ export const featuredDecks: DeckList[] = [
   // ally strikes their Avatar, so: a wide curve of cheap evasive hitters (Voidwalk, Airborne, edge-crossers,
   // Ranged, Lone Wolf cast with Stealth next to their Avatar; Headless Haunt and Hauntless Head were cut after testing:
   // their random teleport moved them away before they could attack), ramp to deploy two a turn (Land Surveyor, Landmass, Overflow, Ferryman's Coin, the towers, Town),
-  // bounce for big blockers (Fey Changeling, Upwelling, Scatter, Riptide), and only 3 Uniques (Ring of Morrigan,
+  // Polar Bears crossing the top and bottom edges (in for Fey Changeling after testing), bounce for big blockers
+  // (Upwelling, Scatter, Riptide), and only 3 Uniques (Ring of Morrigan,
   // Ruler of Thul, The White Death: Ranged 3 shots at the Avatar feed Interrogator) and no Elites
   // (Court of Equity barely taxes it; Sinkhole answers it). Cards chosen on their own merits and Play Sorcery
   // Online's all-deck numbers, not on Interrogator's past results.
@@ -1752,7 +1753,7 @@ export const featuredDecks: DeckList[] = [
       "Gibbous Nightgaunts": 3,
       "Lone Wolf": 2,
       "Phase Assassin": 3,
-      "Fey Changeling": 3,
+      "Polar Bears": 3,
       "Landmass": 2,
       "Overflow": 2,
       "Research": 2,
