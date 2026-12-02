@@ -32,6 +32,10 @@ describe('Meta Lab in the game', () => {
   it('shows the matchup: both archetypes, the estimate and its basis, your record, the cards to watch', async () => {
     addGame({ at: Date.now(), myDeck: necro.name, myArchetype: 'Fire Necromancer', oppArchetype: 'Earth/Fire Archimago', result: 'W', venue: 'paper' })
     render(<MatchupPanel mine={necro} theirs={archi} />)
+    // collapsed to one line at first, so the game log keeps its room
+    await waitFor(() => expect(document.querySelector('[data-mu-summary]')?.textContent).toBe('Fire Necromancer vs Earth/Fire Archimago · 63% · 1–0'))
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }))
+    expect(localStorage.getItem('sorcery-matchup-open'), 'the choice is remembered').toBe('1')
     expect(await screen.findByText('Earth/Fire Archimago')).toBeTruthy()
     await waitFor(() => expect(screen.getByText('63%')).toBeTruthy())
     expect(screen.getByText(/an estimate from overall strength/)).toBeTruthy()

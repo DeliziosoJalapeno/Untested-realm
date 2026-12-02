@@ -28,10 +28,21 @@ function useLog(): TestingLog {
 }
 
 /** `compact` (phones): starts collapsed so the log keeps its room */
+const MATCHUP_OPEN_KEY = 'sorcery-matchup-open'
+
 export function MatchupPanel({ mine, theirs, compact = false }: { mine: DeckList; theirs: DeckList; compact?: boolean }) {
   const [names, setNames] = useState<[string, string] | null>(null)
   const [report, setReport] = useState<MetaReport | null | undefined>(undefined)
-  const [open, setOpen] = useState(!compact)
+  // collapsed to one line by default so the game log keeps its room; your choice is remembered
+  const [open, setOpenState] = useState<boolean>(() => {
+    if (compact) return false
+    try { return localStorage.getItem(MATCHUP_OPEN_KEY) === '1' } catch { return false }
+  })
+  const setOpen = (f: (v: boolean) => boolean) => setOpenState((v) => {
+    const next = f(v)
+    if (!compact) try { localStorage.setItem(MATCHUP_OPEN_KEY, next ? '1' : '0') } catch { /* private mode */ }
+    return next
+  })
   const log = useLog()
   useEffect(() => {
     let live = true
@@ -61,6 +72,11 @@ export function MatchupPanel({ mine, theirs, compact = false }: { mine: DeckList
     <section className="matchup" aria-label="Matchup">
       <header>
         <span className="mu-title">Matchup</span>
+        {!open && (
+          <span className="mu-summary" data-mu-summary>
+            {a} <i>vs</i> {b}{p != null && <> · <b className={p >= 0.55 ? 'mu-good' : p < 0.45 ? 'mu-bad' : ''}>{pct(p)}</b></>}{record.n > 0 && <> · {rec(record)}</>}
+          </span>
+        )}
         <button className="mu-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>{open ? 'Hide' : 'Show'}</button>
       </header>
       {open && (

@@ -3636,3 +3636,26 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
   .db-pkg-meta { max-width: 100%; justify-content: flex-start; padding-left: 38px; }
   .db-pkg-body { padding-left: 12px; }
 }
+
+/* ── Desktop sidebar: the card preview and the log share the height (--preview-h, set by dragging the
+   divider; 45% by default). The card shrinks to fit its share instead of pushing the log off the bottom. ── */
+.game:not(.mobile) > .sidebar > .preview { flex: 0 0 var(--preview-h, 45%); min-height: 0; overflow: visible; box-sizing: border-box; display: flex; flex-direction: column; }
+.game:not(.mobile) > .sidebar > .preview > .hovercard,
+.game:not(.mobile) > .sidebar > .preview > .castpanel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; }
+.game:not(.mobile) > .sidebar > .preview > .castpanel > .hovercard { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.game:not(.mobile) > .sidebar > .preview .hovercard > .hoverimg { flex: 1 1 auto; min-height: 120px; height: 0; width: 100%; object-fit: contain; object-position: top center; }
+.game:not(.mobile) > .sidebar > .preview .hovercard > .hoverinfo { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.game:not(.mobile) > .sidebar > .preview > .castpanel > .castpanel-lines { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.game:not(.mobile) > .sidebar > .logwrap { min-height: 0; }
+.side-split { flex: 0 0 9px; margin: -2px 0; cursor: row-resize; touch-action: none; position: relative; z-index: 2; }
+.side-split::before { content: ''; position: absolute; left: 50%; top: 3px; width: 46px; height: 3px; margin-left: -23px; border-radius: 3px; background: #3a4262; transition: background .15s; }
+.side-split:hover::before, .side-split:active::before { background: #d6aa64; }
+.game.mobile .side-split { display: none; }
+.matchup header { gap: 8px; }
+.matchup .mu-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #e9dfc8; }
+.matchup .mu-summary i { color: #9a8f7a; margin: 0 2px; }
+.matchup:has(.mu-summary) { padding: 6px 10px; }
+
+/* the log header wraps on a narrow sidebar instead of pushing Step / Next off the edge */
+.loghead { flex-wrap: wrap; row-gap: 4px; }
+.loghead-ctl { flex-wrap: wrap; }

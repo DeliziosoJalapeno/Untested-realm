@@ -417,6 +417,26 @@ function GameInner({
   const sfxPlayN = useRef(view.lastPlay?.n ?? 0)
   const sfxTapped = useRef(0)
   const [hover, setHover] = useState<string | null>(null)
+  // desktop sidebar: how much of its height the card preview gets (%), the log takes the rest. Dragging the
+  // divider between them changes it (remembered); double-click resets.
+  const [previewPct, setPreviewPct] = useState<number>(() => {
+    try { const v = Number(localStorage.getItem(PREVIEW_SPLIT_KEY)); return v >= PREVIEW_SPLIT_MIN && v <= PREVIEW_SPLIT_MAX ? v : PREVIEW_SPLIT_DEFAULT } catch { return PREVIEW_SPLIT_DEFAULT }
+  })
+  const startSplitDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const side = e.currentTarget.parentElement
+    if (!side) return
+    e.preventDefault()
+    const rect = side.getBoundingClientRect()
+    const move = (ev: PointerEvent) => {
+      const pct = Math.round(((ev.clientY - rect.top) / rect.height) * 100)
+      setPreviewPct(Math.min(PREVIEW_SPLIT_MAX, Math.max(PREVIEW_SPLIT_MIN, pct)))
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+      setPreviewPct((v) => { try { localStorage.setItem(PREVIEW_SPLIT_KEY, String(v)) } catch { /* private mode */ } return v })
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
   const [hoveredDefender, setHoveredDefender] = useState<string | null>(null) // combat: which defender option is hovered
   const [routingDefenders, setRoutingDefenders] = useState(false) // defend: walking chosen defenders to the fight one route at a time (hides the defend modal meanwhile)
   const [hoveredChoice, setHoveredChoice] = useState<number | null>(null) // move/attack menu: which option is hovered
@@ -4907,8 +4927,8 @@ function GameInner({
       </div>
 
       {/* right side: log + preview */}
-      <aside className="sidebar">
-        <div className="preview">
+      <aside className="sidebar" style={{ '--preview-h': `${previewPct}%` } as React.CSSProperties}>
+        <div className="preview" data-preview>
           {faqView
             ? <FaqPanel name={hover} />
             : hover
@@ -4919,6 +4939,10 @@ function GameInner({
                 ? <CastPanel info={castInfo} onClose={() => setCastInfo(null)} />
                 : oppPlay && <CardHover name={oppPlay} />}
         </div>
+        <div className="side-split" data-side-split role="separator" aria-orientation="horizontal" aria-label="Drag to share the sidebar between the card and the log (double-click resets)"
+          title="Drag to give the card or the log more room · double-click to reset"
+          onPointerDown={startSplitDrag}
+          onDoubleClick={() => { setPreviewPct(PREVIEW_SPLIT_DEFAULT); try { localStorage.removeItem(PREVIEW_SPLIT_KEY) } catch { /* private mode */ } }} />
         {session.matchup && <MatchupPanel mine={session.matchup.decks[0]} theirs={session.matchup.decks[1]} compact={mobile} />}
         <GameLog log={view.log} tail={40} onPick={setHover} me={isSpectator ? null : me} names={view.players.map((p) => p.name)} head={logHead} />
       </aside>
@@ -5918,13 +5942,19 @@ export function logKind(msg: string): LogKind {
   return 'other'
 }
 /** "You draws 3 cards" → "You draw 3 cards": the engine writes every player in the third person */
-const YOU_VERBS = 'draws|plays|casts|keeps|skips|loses|gains|moves|attacks|pays|mulligans|takes|summons|discards|banishes|sacrifices|uses|chooses|reveals|searches|shuffles|puts|returns|conjures|deals|strikes|wins|echoes|passes|concedes|spends|looks|picks|places|digs|flips|taps|untaps|carries|drops|heals|defends|intercepts'
+const YOU_VERBS = 'draws|plays|casts|keeps|skips|loses|gains|moves|attacks|pays|mulligans|takes|summons|discards|banishes|sacrifices|uses|chooses|reveals|searches|shuffles|puts|returns|conjures|deals|strikes|wins|echoes|passes|concedes|spends|looks|picks|places|digs|flips|taps|untaps|carries|drops|heals|defends|intercepts|mills'
 export function youGrammar(msg: string): string {
   const fixed = msg.replace(new RegExp(`^You (${YOU_VERBS})\\b`), (_m, v: string) => `You ${v.endsWith('es') && /(ches|shes|sses|xes|oes)$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)}`)
   // "their" is the player's own in these ("You keep their hand", "You draw a card from their atlas");
   // elsewhere it can mean the opponent's ("You banish their minion"), so it is left alone
-  return fixed.replace(/^(You (?:keep|draw|mulligan|shuffle)\b[^.]*?)\btheir\b/, '$1your')
+  return fixed.replace(/^(You (?:keep|draw|mulligan|shuffle|mill)\b[^.]*?)\btheir\b/, '$1your')
 }
+
+/** desktop sidebar: the card preview's share of its height (%), the log takes the rest */
+const PREVIEW_SPLIT_KEY = 'sorcery-preview-split'
+const PREVIEW_SPLIT_DEFAULT = 45
+const PREVIEW_SPLIT_MIN = 25
+const PREVIEW_SPLIT_MAX = 75
 
 /**
  * The game log, split in two like the board: the opponent's actions on top, yours below, each half
