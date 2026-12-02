@@ -28,7 +28,7 @@ describe('the game log', () => {
     expect(youGrammar('Bob draws a card.'), 'only "You"').toBe('Bob draws a card.')
   })
 
-  it('groups the log by turn, marks whose each line is, and makes attacks stand out', () => {
+  it("splits the log: the opponent's actions on top, yours below, each turn opening with a divider", () => {
     const g = sweepBoardBase() as any
     const me = hotseatViewpoint(g), opp = 1 - me
     g.players[me].name = 'You'; g.players[opp].name = 'Computer'
@@ -39,17 +39,21 @@ describe('the game log', () => {
       { turn: 3, player: null, msg: '— Turn 3: Computer —' },
       { turn: 3, player: opp, msg: 'Foot Soldiers attacks Rustic Village!' },
       { turn: 3, player: opp, msg: "Foot Soldiers has Stealth: this attack can't be defended." },
+      { turn: 3, player: null, msg: 'Rustic Village is struck for 2.' }, // no player: the turn's owner
     ]
     const h = new GameHarness(g).mount(); active = h
-    const log = h.container.querySelector('.sidebar .log') as HTMLElement
-    const heads = [...log.querySelectorAll('.logturnhead')].map((e) => e.textContent)
-    expect(heads).toEqual(['Turn 2 · You', 'Turn 3 · Computer'])
-    expect(log.querySelector('[data-log-turn="3"]')!.className).toContain('theirs')
-    expect(log.textContent).toContain('You draw a card from your spellbook')
-    expect(log.textContent).not.toContain('You draws')
-    const attacks = log.querySelectorAll('.logline.k-attack')
-    expect(attacks).toHaveLength(2)
-    expect(attacks[0].className).toContain('s-theirs')
+    const halves = [...h.container.querySelectorAll('.sidebar [data-log-half]')] as HTMLElement[]
+    expect(halves.map((x) => x.querySelector('.loghalf-title')!.textContent), 'the opponent on top, you below').toEqual(['Computer', 'You'])
+    const [theirs, mine] = halves
+    expect(theirs.className).toContain('theirs'); expect(mine.className).toContain('mine')
+    expect(mine.textContent).toContain('You draw a card from your spellbook')
+    expect(mine.textContent).not.toContain('attacks')
+    expect(theirs.querySelectorAll('.logline.k-attack')).toHaveLength(2)
+    expect(theirs.textContent, "a line with no player goes to the turn's owner").toContain('Rustic Village is struck for 2')
+    expect([...theirs.querySelectorAll('.logdivider')].map((d) => d.textContent)).toEqual(['Turn 3'])
+    expect([...mine.querySelectorAll('.logdivider')].map((d) => d.textContent)).toEqual(['Turn 2'])
+    expect(theirs.textContent, 'before the first turn: both halves').toContain('Both players may mulligan')
+    expect(mine.textContent).toContain('Both players may mulligan')
   })
 })
 

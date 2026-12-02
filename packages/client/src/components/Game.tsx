@@ -5924,66 +5924,41 @@ export function youGrammar(msg: string): string {
 }
 
 /**
- * The game log, grouped by turn: a header for each turn ("Turn 8 · Computer"), each line marked by whose
- * it is (yours blue, theirs red) and by what happened (⚔ 💥 💀 ✨ 🏰 🛡…, attacks and deaths loud, draws
- * and moves quiet). The last few turns show; older ones fold behind a button. It follows the newest line
- * unless you've scrolled up. `head` holds the controls beside the title (board marks, the computer's pace).
+ * The game log, split in two like the board: the opponent's actions on top, yours below, each half
+ * scrolling on its own and following its newest line. A line that names no player ("Troll Bridge is
+ * struck for 3") belongs to whoever's turn it is; each turn opens with a small "Turn N" divider in that
+ * player's half. Lines keep their icon (⚔ 💥 💀 ✨ 🏰 🛡…), attacks and deaths stand out, draws and moves
+ * are quiet, and "You draws … their spellbook" reads "You draw … your spellbook". The search box filters
+ * both halves. `head` holds the controls beside the title (board marks, the computer's pace).
  */
 function GameLog({ log, tail, onPick, me = null, names = [], head }: {
   log: { turn: number; msg: string; player?: PlayerId | null }[]; tail: number; onPick: (name: string) => void
   me?: PlayerId | null; names?: string[]; head?: React.ReactNode
 }) {
   const [query, setQuery] = useState('')
-  const [showAll, setShowAll] = useState(false)
   const needle = query.trim().toLowerCase()
-  const listRef = useRef<HTMLDivElement | null>(null)
-  const stick = useRef(true) // follow the newest line until the player scrolls up
-  // group into turns: "— Turn N: Name —" starts one; anything before the first is the setup
-  const groups = useMemo(() => {
-    const out: { turn: number; who: string | null; mine: boolean | null; lines: { msg: string; player?: PlayerId | null }[] }[] = []
-    let cur: (typeof out)[number] = { turn: 0, who: null, mine: null, lines: [] }
-    for (const e of log) {
+  // whose half each line goes in: its player, else the player whose turn it is (before the first turn: both)
+  const split = useMemo(() => {
+    const halves: [LogItem[], LogItem[]] = [[], []]
+    let owner: PlayerId | null = null
+    log.forEach((e, idx) => {
       const m = /^— Turn (\d+): (.+) —$/.exec(e.msg)
       if (m) {
-        if (cur.lines.length || cur.turn) out.push(cur)
-        const who = m[2]
-        const seat = names.indexOf(who)
-        cur = { turn: Number(m[1]), who, mine: me === null || seat < 0 ? null : seat === me, lines: [] }
-      } else cur.lines.push(e)
-    }
-    if (cur.lines.length || cur.turn) out.push(cur)
-    return out
-  }, [log, me, names.join('|')])
-  const SHOW = 4
-  const visible = showAll ? groups : groups.slice(-SHOW)
-  const hiddenTurns = groups.length - visible.length
-  const hits = useMemo(() => (needle ? log.filter((e) => relabelCoords(e.msg).toLowerCase().includes(needle)) : []), [log, needle])
-  useEffect(() => {
-    const el = listRef.current
-    if (el && stick.current && !needle) el.scrollTop = el.scrollHeight
-  }, [log.length, needle, showAll])
-  // after a render the content keeps growing (fonts arrive, long lines wrap) and the box can shrink (the
-  // card preview above it grows): stay pinned to the newest line while the player is at the bottom
-  useEffect(() => {
-    const el = listRef.current
-    if (!el || typeof ResizeObserver === 'undefined' || !el.firstElementChild) return
-    const ro = new ResizeObserver(() => { if (stick.current && !needle) el.scrollTop = el.scrollHeight })
-    ro.observe(el.firstElementChild)
-    ro.observe(el) // the box itself shrinks when the card preview above it grows
-    return () => ro.disconnect()
-  }, [needle])
-  const side = (player: PlayerId | null | undefined, groupMine: boolean | null): string =>
-    player === undefined || player === null ? (groupMine === null ? 'neutral' : groupMine ? 'mine' : 'theirs') : me === null ? 'neutral' : player === me ? 'mine' : 'theirs'
-  const line = (e: { msg: string; player?: PlayerId | null }, i: number, groupMine: boolean | null, turn?: number) => {
-    const kind = logKind(e.msg)
-    return (
-      <div key={i} className={`logline k-${kind} s-${side(e.player, kind === 'attack' || kind === 'damage' || kind === 'death' ? groupMine : groupMine)}`} data-log-kind={kind}>
-        {turn !== undefined && <span className="logturn">T{turn}</span>}
-        <span className="logicon" aria-hidden="true">{LOG_ICON[kind]}</span>
-        <span className="logtext"><LogLine msg={youGrammar(e.msg)} onPick={onPick} /></span>
-      </div>
-    )
-  }
+        const seat = names.indexOf(m[2])
+        owner = seat === 0 || seat === 1 ? (seat as PlayerId) : null
+        if (owner !== null) halves[owner].push({ key: idx, turn: Number(m[1]), divider: true, msg: e.msg })
+        return
+      }
+      const who = e.player === 0 || e.player === 1 ? e.player : owner
+      if (who === null) { halves[0].push({ key: idx, turn: e.turn, msg: e.msg }); halves[1].push({ key: idx, turn: e.turn, msg: e.msg }) }
+      else halves[who].push({ key: idx, turn: e.turn, msg: e.msg })
+    })
+    return halves
+  }, [log, names.join('|')])
+  const bottom: PlayerId = me ?? 0 // you below, the opponent on top (seat 0 below for a spectator)
+  const top = (1 - bottom) as PlayerId
+  const filter = (items: LogItem[]) => (needle ? items.filter((it) => !it.divider && relabelCoords(it.msg).toLowerCase().includes(needle)) : items.slice(-tail))
+  const label = (seat: PlayerId) => (me !== null && seat === me ? 'You' : names[seat] ?? `Player ${seat + 1}`)
   return (
     <div className="logwrap">
       <div className="loghead">
@@ -6000,35 +5975,55 @@ function GameLog({ log, tail, onPick, me = null, names = [], head }: {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); e.currentTarget.blur() } }}
         />
-        {needle && <span className="logcount">{hits.length} of {log.length}</span>}
+        {needle && <span className="logcount">{filter(split[0]).length + filter(split[1]).length} found</span>}
         {query && <button type="button" title="Clear search" aria-label="Clear search" onClick={() => setQuery('')}>✕</button>}
       </div>
-      <div className="log" ref={listRef}
-        // only the player's own scrolling stops the log following the newest line (old turns folding away
-        // also fire scroll events); reaching the bottom again resumes it
-        onWheel={(e) => { if (e.deltaY < 0) stick.current = false }}
-        onTouchMove={() => { stick.current = false }}
-        onScroll={(e) => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 24) stick.current = true }}>
-        <div className="loginner">
-        {needle ? (
-          <>
-            {hits.length === 0 && <div className="logempty">No log lines match.</div>}
-            {hits.map((e, i) => line(e, i, null, e.turn))}
-          </>
-        ) : (
-          <>
-            {hiddenTurns > 0 && <button type="button" className="logmore" onClick={() => setShowAll(true)}>Show {hiddenTurns} earlier turn{hiddenTurns === 1 ? '' : 's'}</button>}
-            {visible.map((g) => (
-              <section key={`${g.turn}-${g.who}`} className={`logturngroup ${g.mine === null ? 'neutral' : g.mine ? 'mine' : 'theirs'}`} data-log-turn={g.turn}>
-                {g.turn > 0 && <div className="logturnhead">Turn {g.turn} · {g.mine ? 'You' : g.who}</div>}
-                {g.lines.map((e, i) => line(e, i, g.mine))}
-              </section>
-            ))}
-          </>
-        )}
-        </div>
+      <div className="logsplit">
+        <LogHalf title={label(top)} side={me === null ? 'neutral' : 'theirs'} items={filter(split[top])} onPick={onPick} searching={!!needle} seat={top} />
+        <LogHalf title={label(bottom)} side={me === null ? 'neutral' : 'mine'} items={filter(split[bottom])} onPick={onPick} searching={!!needle} seat={bottom} />
       </div>
     </div>
+  )
+}
+
+type LogItem = { key: number; turn: number; msg: string; divider?: boolean }
+
+/** One half of the split log: a title, then its lines, newest at the bottom. It follows the newest line
+ *  when one arrives, unless the player has scrolled up in it (scrolling back down resumes that). */
+function LogHalf({ title, side, items, onPick, searching, seat }: { title: string; side: 'mine' | 'theirs' | 'neutral'; items: LogItem[]; onPick: (name: string) => void; searching: boolean; seat: PlayerId }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const follow = useRef(true)
+  const last = items.length ? items[items.length - 1].key : -1
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el && follow.current && !searching) el.scrollTop = el.scrollHeight
+  }, [last, searching])
+  // the box gets shorter when the card preview above the log grows: keep the newest line in view
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { if (follow.current && !searching) el.scrollTop = el.scrollHeight })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [searching])
+  return (
+    <section className={`loghalf ${side}`} data-log-half={seat} aria-label={`${title}: log`}>
+      <div className="loghalf-title">{title}</div>
+      <div className="log" ref={ref}
+        onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30 }}>
+        {items.length === 0 && <div className="logempty">{searching ? 'No lines match.' : 'Nothing yet.'}</div>}
+        {items.map((it) => {
+          if (it.divider) return <div key={it.key} className="logdivider">Turn {it.turn}</div>
+          const kind = logKind(it.msg)
+          return (
+            <div key={it.key} className={`logline k-${kind}`} data-log-kind={kind}>
+              <span className="logicon" aria-hidden="true">{LOG_ICON[kind]}</span>
+              <span className="logtext">{searching && <span className="logturn">T{it.turn} </span>}<LogLine msg={youGrammar(it.msg)} onPick={onPick} /></span>
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
