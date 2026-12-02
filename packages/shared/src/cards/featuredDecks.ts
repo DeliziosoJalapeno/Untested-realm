@@ -1641,12 +1641,93 @@ export const featuredDecks: DeckList[] = [
     },
     "source": "https://sorcererssummit.com/deck-rec/cmwk34uun007908i9qjszzsim"
   },
+  // "You Grab My A$$?! I Know Your Tricks!" (2 Dec 2026): an Air/Water Interrogator list from sorcerytcg.com
+  // (https://sorcerytcg.com/decks/cmwml1ev100ob08jpwynqg9pk), as published, for testing. Interrogator Reacharound's
+  // edge-crossing core (Sissi Marksmen, Jussi Puffins, Polar Bears, Toolbox, Grapple Shot) with Swealand
+  // Longship, Lugbog Cat, Arctic Fox, Lord of Fear and Abundance; the collection is the pool its Toolbox fetches from.
+  {
+    "name": "You Grab My A$$?! I Know Your Tricks!",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Arctic Fox": 3,
+      "Plague of Frogs": 1,
+      "Ring of Morrigan": 1,
+      "Highland Falconer": 2,
+      "Jussi Puffins": 3,
+      "Pied Piper of Hameln": 1,
+      "Sissi Marksmen": 3,
+      "Toolbox": 3,
+      "Aino": 1,
+      "Grapple Shot": 3,
+      "Lone Wolf": 3,
+      "Lugbog Cat": 3,
+      "Phase Assassin": 3,
+      "Polar Bears": 3,
+      "Scatter": 1,
+      "Sphere of Animosity": 2,
+      "Sturmgeist": 2,
+      "Swap": 2,
+      "Dank Omphalos": 1,
+      "Ruler of Thul": 1,
+      "Sacred Stag": 2,
+      "Swealand Longship": 3,
+      "Abundance": 2,
+      "Atlantean Fate": 1,
+      "Hounds of Ondaros": 2,
+      "Lilith": 1,
+      "Questing Beast": 1,
+      "When the Peaks Fell": 1,
+      "Whirling Blades": 3,
+      "Lord of Fear": 2
+    },
+    "atlas": {
+      "Avalanche": 2,
+      "Dark Alley": 2,
+      "Dark Tower": 1,
+      "Deep Sea": 3,
+      "Fields of Phyxis": 2,
+      "Floodplain": 1,
+      "Gothic Tower": 1,
+      "Lighthouse": 3,
+      "Lone Tower": 1,
+      "Mountain Peaks": 3,
+      "Pond": 4,
+      "River Rapids": 2,
+      "Troll Bridge": 3,
+      "Wuthering Heights": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Blink": 1,
+      "Disenchant": 1,
+      "Displace": 1,
+      "Lightning Bolt": 1,
+      "Pith Imp": 1,
+      "Return to Nature": 1,
+      "Grapple Shot": 1,
+      "Research": 1,
+      "Arc Lightning": 1
+    },
+    "art": {
+      "Toolbox": "008-toolbox-pd-s",
+      "Deep Sea": "008-deep_sea-pd-s",
+      "Lighthouse": "008-lighthouse-pd-s",
+      "Mountain Peaks": "008-mountain_peaks-pd-s",
+      "River Rapids": "008-river_rapids-pd-s",
+      "Wuthering Heights": "008-wuthering_heights-pd-s",
+      "Disenchant": "008-disenchant-pd-s",
+      "Displace": "008-displace-pd-s",
+      "Lightning Bolt": "008-lightning_bolt-pd-s",
+      "Arc Lightning": "008-arc_lightning-pd-s"
+    },
+    "source": "https://sorcerytcg.com/decks/cmwml1ev100ob08jpwynqg9pk"
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)', 'You Grab My A$$?! I Know Your Tricks!'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
