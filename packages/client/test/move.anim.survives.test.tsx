@@ -14,7 +14,7 @@ afterEach(() => { active?.unmount(); active = null; vi.useRealTimers() })
 function inject(g: GameState, seq: number, unitId: string, squares: { x: number; y: number }[]) {
   g.flow = g.flow ?? {}
   ;(g.flow as any).moveSeq = seq
-  ;(g.flow as any).moveAnim = [...((g.flow as any).moveAnim ?? []), { unitId, name: 'Bone Jumble', squares, seq }]
+  ;(g.flow as any).moveAnim = [...((g.flow as any).moveAnim ?? []), { unitId, name: 'Bone Jumble', squares: squares.map((q) => ({ ...q, region: 'surface' })), seq }]
 }
 // a walk renders as a self-contained ghost (no data-unit); detect it by row (A walks row y=1, B row y=3)
 const walkingInRow = (h: GameHarness, y: number) =>

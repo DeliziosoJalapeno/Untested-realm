@@ -27,7 +27,7 @@ describe('move-and-attack that kills the attacker', () => {
     delete s.units[atk]
     s.flow = (s.flow ?? {}) as any
     ;(s.flow as any).moveSeq = 1
-    ;(s.flow as any).moveAnim = [{ unitId: atk, name: 'Bone Jumble', squares: [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }], seq: 1 }]
+    ;(s.flow as any).moveAnim = [{ unitId: atk, name: 'Bone Jumble', squares: [{ x: 0, y: 1, region: 'surface' }, { x: 1, y: 1, region: 'surface' }, { x: 2, y: 1, region: 'surface' }], seq: 1 }]
     h.rerender()
 
     // the walk plays from the START even though the unit is gone; the death fade is NOT shown yet

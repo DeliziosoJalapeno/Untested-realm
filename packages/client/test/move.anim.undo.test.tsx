@@ -26,7 +26,7 @@ describe('walk animation after undo', () => {
     const move = () => {
       s.units[u].x = 2; s.units[u].y = 1
       ;(s.flow as any).moveSeq = 1
-      ;(s.flow as any).moveAnim = [{ unitId: u, name: 'Bone Jumble', squares: route, seq: 1 }]
+      ;(s.flow as any).moveAnim = [{ unitId: u, name: 'Bone Jumble', squares: route.map((q) => ({ ...q, region: 'surface' })), seq: 1 }]
       h.rerender()
     }
     const undo = () => {

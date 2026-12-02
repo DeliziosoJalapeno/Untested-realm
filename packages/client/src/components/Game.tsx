@@ -51,6 +51,7 @@ import {
   printingsFor,
   abilityAnchor,
   resolveCaster,
+  summonRegion,
   oversizedTeleportPlacements,
   nearbySquaresW,
   type TeleportPlacement,
@@ -1047,7 +1048,7 @@ function GameInner({
   // Step-wise movement: the engine records each multi-step walk (flow.moveAnim, seq-stamped). A floating
   // chip visits each square it passed through, dwelling ~0.5s in each, while the real chip is hidden from
   // the board (movingUnitIds) so the unit appears to actually walk its route. DWELL is module-scoped.
-  const [moveFx, setMoveFx] = useState<{ id: number; unitId: string; name: string; squares: { x: number; y: number }[]; idx: number }[]>([])
+  const [moveFx, setMoveFx] = useState<{ id: number; unitId: string; name: string; squares: { x: number; y: number; region: Region }[]; idx: number }[]>([])
   const moveFxSeen = useRef<number>((view as any).flow?.moveSeq ?? 0) // catch up on mount → never replay a backlog
   // Each walk's step timers live in a ref and are cleared ONLY on unmount — never in an effect cleanup.
   // (If they were cleaned when this effect re-runs, the very next move — the opponent's reply, the bot's
@@ -1062,7 +1063,7 @@ function GameInner({
     // animate. Whenever the seq is below the watermark, a rollback happened → drop the watermark to match so
     // the redo counts as fresh. (Same class of bug the battle popup had to fight; fixed uniformly below.)
     if (moveSeq < moveFxSeen.current) moveFxSeen.current = moveSeq
-    const moves = ((view as any).flow?.moveAnim ?? []) as { unitId: string; name: string; squares: { x: number; y: number }[]; seq: number }[]
+    const moves = ((view as any).flow?.moveAnim ?? []) as { unitId: string; name: string; squares: { x: number; y: number; region: Region }[]; seq: number }[]
     const fresh = moves.filter((m) => m.seq > moveFxSeen.current)
     if (!fresh.length) return
     moveFxSeen.current = Math.max(moveFxSeen.current, ...moves.map((m) => m.seq))
@@ -1783,7 +1784,16 @@ function GameInner({
   // and the picks made so far, which a `whereOf` spec (Blink's square nearby the chosen ally) and a card's
   // targetOptions are measured from.
   const currentPick = (): { pick: TargetPick; picked: TargetRef[] } | null => {
-    const picked = (mode.m === 'magic' || mode.m === 'abilityTargets' ? mode.picked : []).map(refOfId).filter(Boolean) as TargetRef[]
+    const picked = (mode.m === 'magic' || mode.m === 'abilityTargets' || mode.m === 'genesisTargets' ? mode.picked : []).map(refOfId).filter(Boolean) as TargetRef[]
+    if (mode.m === 'genesisTargets') {
+      // a minion's Genesis is measured from WHERE IT LANDS — the same pseudo-caster castSpell validates against
+      const name = view.cards[mode.cardId]?.name
+      const script = getScript(name ?? '')
+      if (!script) return null
+      const caster = (resolveCaster(st, mode.casterId, me) ?? avatar) as UnitState
+      const anchor = { ...caster, x: mode.at.x, y: mode.at.y, region: summonRegion(mode.at) } as UnitState
+      return { pick: { script, specs: script.genesisTargets ?? [], caster: anchor, player: me, magic: false, source: name }, picked }
+    }
     if (mode.m === 'magic') {
       const script = getScript(view.cards[mode.cardId]?.name ?? '')
       if (!script) return null
@@ -1834,7 +1844,7 @@ function GameInner({
     // magic / abilityTargets: highlight legal unit/minion/avatar/artifact/site targets
     // so the player can see what is clickable. We ask the engine validator per candidate
     // so we never duplicate target-constraint logic in the client.
-    if (mode.m === 'magic' || mode.m === 'abilityTargets') {
+    if (mode.m === 'magic' || mode.m === 'abilityTargets' || mode.m === 'genesisTargets') {
       const spec = currentSpec()
       if (!spec || spec.what === 'square') return null // squares highlighted separately
       // the engine's legal set for this pick (legalTargetsFor) — units, artifacts, auras or sites
@@ -1943,7 +1953,7 @@ function GameInner({
       const sq = f.squares[Math.min(f.idx, f.squares.length - 1)]
       if (!sq) continue
       const live = view.units[f.unitId]
-      push({ id: `mv:${f.id}`, name: f.name, x: sq.x, y: sq.y, region: (sq as any).region ?? live?.region ?? 'surface', flipped: live?.flipped, _anim: 'move', _gid: f.id } as unknown as UnitState)
+      push({ id: `mv:${f.id}`, name: f.name, x: sq.x, y: sq.y, region: sq.region, flipped: live?.flipped, _anim: 'move', _gid: f.id } as unknown as UnitState)
     }
     // Splice each death/teleport ghost back into the EXACT tile the card held last frame (_slot), so its
     // square-mates keep their size and position for the whole animation — the reflow waits until the ghost
@@ -2077,8 +2087,9 @@ function GameInner({
         if (only) for (const s of only) set.set(`${s.x},${s.y}`, 'hl-place')
         else for (let x = 0; x < GRID_W; x++) for (let y = 0; y < GRID_H; y++) set.set(`${x},${y}`, 'hl-place')
       }
-      if (mode.m === 'abilityTargets') {
-        // the engine's legal set for this pick (legalTargetsFor, anchored on the ability SOURCE): the
+      if (mode.m === 'abilityTargets' || mode.m === 'genesisTargets') {
+        // the engine's legal set for this pick (legalTargetsFor, anchored on the ability SOURCE — or where a
+        // Genesis minion lands, e.g. Hailstriker's adjacent location): the
         // squares and sites the activation accepts — adjacent-only for Floodplain's Overflow, nearby for
         // Sinkhole's Collapse, Midland Army's "up to three steps away"…
         for (const r of legalNow ?? []) {
@@ -2209,7 +2220,7 @@ function GameInner({
       const auraScript = getScript(view.cards[mode.cardId]?.name ?? '')
       if (auraScript?.singleSiteAura) {
         const s = Object.values(view.sites).find((si: any) => si.x === x && si.y === y && !si.isRubble)
-        const auraCaster = view.units[mode.casterId ?? avatar.id]
+        const auraCaster = (resolveCaster(st, mode.casterId, me) ?? avatar) as UnitState // a spellcaster site/artifact isn't in view.units
         const okPlace = s && (!auraScript.auraPlacement || (() => { try { return auraScript.auraPlacement!(st, me, { x, y }, auraCaster) === null } catch { return false } })())
         if (okPlace) { send({ t: 'castSpell', cardId: mode.cardId, casterId: mode.casterId ?? avatar.id, at: { x, y } }); setMode({ m: 'idle' }) }
       }
@@ -2217,7 +2228,7 @@ function GameInner({
     }
     // square-target picking for spells (magic) AND activated abilities (Ancient
     // Dragon's breath, Ignis Rex's roar, Midland Army's bombard, Sparkmage's spark…)
-    if ((mode.m === 'magic' || mode.m === 'abilityTargets') && currentSpec()?.what === 'square') {
+    if ((mode.m === 'magic' || mode.m === 'abilityTargets' || mode.m === 'genesisTargets') && currentSpec()?.what === 'square') {
       const anchoring = anchorUnit()
       if (anchoring && mode.m === 'magic' && !mode.anchorPart) {
         if (occupiedSquares(anchoring).some((s) => s.x === x && s.y === y)) setMode({ ...mode, anchorPart: { x, y } })
@@ -2797,7 +2808,7 @@ function GameInner({
     if (mode.m === 'aura' && getScript(view.cards[mode.cardId]?.name ?? '')?.singleSiteAura) {
       ev.stopPropagation()
       const auraScript = getScript(view.cards[mode.cardId]?.name ?? '')
-      const auraCaster = view.units[mode.casterId ?? avatar.id]
+      const auraCaster = (resolveCaster(st, mode.casterId, me) ?? avatar) as UnitState // a spellcaster site/artifact isn't in view.units
       const okPlace = !siteObj.isRubble && (!auraScript?.auraPlacement || (() => { try { return auraScript!.auraPlacement!(st, me, { x: siteObj.x, y: siteObj.y }, auraCaster) === null } catch { return false } })())
       if (okPlace) { send({ t: 'castSpell', cardId: mode.cardId, casterId: mode.casterId ?? avatar.id, at: { x: siteObj.x, y: siteObj.y } }); setMode({ m: 'idle' }) }
       return
@@ -2847,12 +2858,19 @@ function GameInner({
     // genesis site targets (Sinterfee) — cast the minion with the chosen site
     if (mode.m === 'genesisTargets' && genesisSpec()?.what === 'site') {
       ev.stopPropagation()
-      send({ t: 'castSpell', cardId: mode.cardId, casterId: mode.casterId, at: mode.at, targets: [...mode.picked, siteObj.id], extra: mode.extra })
-      setMode({ m: 'idle' })
+      if (legalNow && !legalNow.some((o) => 'site' in o && o.site === siteObj.id)) return
+      pickTarget(siteObj.id)
+      return
+    }
+    // a location Genesis (Hailstriker): the site card fills its square, so a click on it picks the location
+    if (mode.m === 'genesisTargets' && genesisSpec()?.what === 'square') {
+      ev.stopPropagation()
+      if (legalNow && !legalNow.some((o) => 'square' in o && o.square.x === siteObj.x && o.square.y === siteObj.y)) return
+      pickTarget(`sq:${siteObj.x},${siteObj.y}`)
       return
     }
     // a unit-picking Genesis: a click on the site itself is no pick (the units are their own chips)
-    if (mode.m === 'genesisTargets' && genesisSpec()?.what !== 'square') { ev.stopPropagation(); return }
+    if (mode.m === 'genesisTargets') { ev.stopPropagation(); return }
     // Editor open: a plain click selects ANY site for editing (either player's, any turn),
     // mirroring unit selection — the panel's Modify tab then shows this site's tools. NOT while
     // placing (judgePlace): a create-on-board click must fall through to clickSquare's placement.
@@ -2948,7 +2966,7 @@ function GameInner({
     if (prompt && promptIsMine && prompt.kind === 'chooseTargets' && (prompt.data?.candidates?.includes(artId) ?? false)) {
       ev.stopPropagation(); pickPromptTarget(artId); return
     }
-    if ((mode.m === 'magic' || mode.m === 'abilityTargets') && (currentSpec()?.what === 'artifact' || currentSpec()?.what === 'minionOrArtifact')) {
+    if ((mode.m === 'magic' || mode.m === 'abilityTargets' || mode.m === 'genesisTargets') && (currentSpec()?.what === 'artifact' || currentSpec()?.what === 'minionOrArtifact')) {
       ev.stopPropagation(); pickTarget(artId); return
     }
     // Editor open: select this carried artifact for editing (its Modify tools appear). NOT while placing.
@@ -2968,7 +2986,7 @@ function GameInner({
     // if a target prompt wants this artifact (e.g. Swap), pick it as a target
     if (prompt && promptIsMine && prompt.kind === 'chooseTargets' && pickPromptTarget(a.id)) return
     // a spell/ability targeting an artifact (Telekinesis): pick it as the target
-    if ((mode.m === 'magic' || mode.m === 'abilityTargets') && (currentSpec()?.what === 'artifact' || currentSpec()?.what === 'minionOrArtifact')) {
+    if ((mode.m === 'magic' || mode.m === 'abilityTargets' || mode.m === 'genesisTargets') && (currentSpec()?.what === 'artifact' || currentSpec()?.what === 'minionOrArtifact')) {
       pickTarget(a.id)
       return
     }
@@ -3027,6 +3045,7 @@ function GameInner({
    *  as the engine assigns the submitted targets */
   function currentSpec() {
     if (mode.m === 'abilityTargets') return mode.specs[specIndexForPick(mode.specs, mode.picked.length)] ?? null
+    if (mode.m === 'genesisTargets') return genesisSpec()
     if (mode.m !== 'magic') return null
     const specs = getScript(view.cards[mode.cardId]?.name ?? '')?.targets ?? []
     return specs[specIndexForPick(specs, mode.picked.length)] ?? null
@@ -3037,6 +3056,18 @@ function GameInner({
       const picked = [...mode.picked, ref]
       if (picked.length >= mode.specs.reduce((a: number, s2: any) => a + s2.count, 0)) {
         send({ t: 'activate', sourceId: mode.sourceId, ability: mode.abilityKey, targets: picked })
+        setMode({ m: 'idle' })
+      } else {
+        setMode({ ...mode, picked })
+      }
+      return
+    }
+    if (mode.m === 'genesisTargets') {
+      // a Genesis pick of any kind (unit / site / location / artifact): cast once every target is chosen
+      const specs = getScript(view.cards[mode.cardId]?.name ?? '')?.genesisTargets ?? []
+      const picked = [...mode.picked, ref]
+      if (picked.length >= specs.reduce((a, s2) => a + s2.count, 0)) {
+        send({ t: 'castSpell', cardId: mode.cardId, casterId: mode.casterId, at: mode.at, targets: picked, extra: mode.extra })
         setMode({ m: 'idle' })
       } else {
         setMode({ ...mode, picked })
@@ -3273,12 +3304,20 @@ function GameInner({
     const specs = getScript(view.cards[mode.cardId]?.name ?? '')?.genesisTargets ?? []
     return specs[specIndexForPick(specs, mode.picked.length)] ?? null
   }
-  // genesis target flow: click a unit while in genesisTargets mode
+  // genesis target flow: click a unit while in genesisTargets mode. A unit chip covers its square, so for
+  // a SITE Genesis (Sinterfee) the click picks the site beneath it and for a LOCATION Genesis (Hailstriker)
+  // the location it stands on — never the unit itself, which the engine refuses as the wrong target type.
   function clickUnitForGenesis(u: UnitState) {
     if (mode.m !== 'genesisTargets') return false
-    const picked = [...mode.picked, u.id]
-    send({ t: 'castSpell', cardId: mode.cardId, casterId: mode.casterId, at: mode.at, targets: picked, extra: mode.extra })
-    setMode({ m: 'idle' })
+    const spec = genesisSpec()
+    if (spec?.what === 'site') {
+      const s = Object.values(view.sites).find((st: any) => st.x === u.x && st.y === u.y && !st.isRubble)
+      if (s) pickTarget((s as any).id)
+    } else if (spec?.what === 'square') {
+      if (!legalNow || legalNow.some((o) => 'square' in o && o.square.x === u.x && o.square.y === u.y)) pickTarget(`sq:${u.x},${u.y}`)
+    } else {
+      pickTarget(u.id)
+    }
     return true
   }
 
@@ -4332,7 +4371,7 @@ function GameInner({
             const seen = new Set<string>()
             const spots: { key: string; edge: any; x: number; y: number; side: string }[] = []
             for (const s of Object.values(view.sites) as any[]) {
-              if (placement && placement(st, me, { x: s.x, y: s.y }) !== null) continue // wall must be conjurable here
+              if (placement && placement(st, me, { x: s.x, y: s.y }, (resolveCaster(st, (mode as any).casterId, me) ?? undefined) as UnitState | undefined) !== null) continue // wall must be conjurable here (nearby the CASTER)
               for (const d of dirs) {
                 const nx = s.x + d.dx
                 const ny = s.y + d.dy
@@ -4374,7 +4413,7 @@ function GameInner({
             const maxY = wrap ? GRID_H : GRID_H - 1
             for (let x = 0; x < maxX; x++) {
               for (let y = 0; y < maxY; y++) {
-                if (placement) { try { if (placement(st, me, { x, y }) !== null) continue } catch { continue } }
+                if (placement) { try { if (placement(st, me, { x, y }, (resolveCaster(st, (mode as any).casterId, me) ?? undefined) as UnitState | undefined) !== null) continue } catch { continue } }
                 // shared corner of the anchor's 2x2 = right/top boundary of the anchor
                 // cell (flip-aware); same corner math as wallRect
                 const cx = flip ? GRID_W - 1 - x : x + 1
@@ -5033,8 +5072,8 @@ function GameInner({
 
       {/* genesis target skip */}
       {mode.m === 'genesisTargets' && (
-        <div className="promptbanner" data-modebanner="genesisTargets">
-          Choose a target for {view.cards[mode.cardId]?.name}'s Genesis (click a unit) —{' '}
+        <div className="promptbanner" data-modebanner="genesisTargets" data-spec-what={genesisSpec()?.what ?? undefined}>
+          {view.cards[mode.cardId]?.name}'s Genesis: {genesisSpec()?.label ?? 'choose a target'} —{' '}
           {/* the minion doesn't exist yet, so it can't be clicked: offer "itself" when its Genesis may
               target it (Town Priest under a Corruptor — Evil, and adjacent to its own square) */}
           {me !== null && genesisSelfTargetOk(st, me, view.cards[mode.cardId]?.name ?? '', mode.at, mode.picked.length, mode.picked.map((id) => ({ unit: id }))) && (
@@ -5042,7 +5081,7 @@ function GameInner({
               itself
             </button>
           )}{' '}
-          <button data-skip="1" onClick={() => { send({ t: 'castSpell', cardId: mode.cardId, casterId: mode.casterId, at: mode.at, targets: [], extra: mode.extra }); setMode({ m: 'idle' }) }}>
+          <button data-skip="1" onClick={() => { send({ t: 'castSpell', cardId: mode.cardId, casterId: mode.casterId, at: mode.at, targets: mode.picked, extra: mode.extra }); setMode({ m: 'idle' }) }}>
             skip
           </button>
           <button data-cancel="1" onClick={() => setMode({ m: 'idle' })}>cancel</button>
@@ -6591,6 +6630,25 @@ function PromptBox({ view, prompt, send, me, flip, onHover, onGoBack, interceptA
       // pick up to N cards from a revealed list (shown with art)
       const max: number = prompt.data.pick ?? 1
       const cards: string[] = prompt.data.cards ?? []
+      // `selectable` (indices): the other cards are only shown, greyed out and unclickable
+      const selectable: number[] | undefined = Array.isArray(prompt.data.selectable) ? prompt.data.selectable : undefined
+      const canPick = (i: number) => !selectable || selectable.includes(i)
+      // nothing to pick: the cards are just shown, with a single button to close
+      if (selectable && !selectable.length) {
+        return (
+          <div className="modal" style={drag.style} data-promptbox="chooseCards">
+            <h3 {...drag.handleProps}>{relabelCoords(prompt.title ?? '')}</h3>
+            <div className="mullhand">
+              {cards.map((name, i) => (
+                <div key={name + i} data-choice={i} data-unpickable="1" className="handcard unpickable" onMouseEnter={() => onHover?.(name)}>
+                  <CardImg name={name} className="handimg" />
+                </div>
+              ))}
+            </div>
+            <button data-skip="1" onClick={() => { answer([]); setSel([]) }}>{prompt.data.skipLabel ?? 'Close'}</button>
+          </div>
+        )
+      }
       return (
         <div className="modal" style={drag.style} data-promptbox="chooseCards">
           <h3 {...drag.handleProps}>{relabelCoords(prompt.title ?? '')}</h3>
@@ -6599,11 +6657,13 @@ function PromptBox({ view, prompt, send, me, flip, onHover, onGoBack, interceptA
               <div
                 key={name + i}
                 data-choice={i}
-                className={`handcard ${sel.includes(`${i}`) ? 'selected' : ''}`}
+                data-unpickable={canPick(i) ? undefined : '1'}
+                className={`handcard ${sel.includes(`${i}`) ? 'selected' : ''}${canPick(i) ? '' : ' unpickable'}`}
                 onMouseEnter={() => onHover?.(name)}
-                onClick={() =>
+                onClick={() => {
+                  if (!canPick(i)) return
                   setSel(sel.includes(`${i}`) ? sel.filter((x) => x !== `${i}`) : sel.length < max ? [...sel, `${i}`] : sel)
-                }
+                }}
               >
                 <CardImg name={name} className="handimg" />
               </div>
@@ -6612,7 +6672,7 @@ function PromptBox({ view, prompt, send, me, flip, onHover, onGoBack, interceptA
           <button
             data-confirm="1"
             // a forced pick (a cost like Craterize's discard) can't be confirmed short
-            disabled={prompt.data.upTo === false && sel.length < Math.min(max, cards.length)}
+            disabled={prompt.data.upTo === false && sel.length < Math.min(max, selectable ? selectable.length : cards.length)}
             onClick={() => {
               answer(sel.map((s) => Number(s)))
               setSel([])
@@ -6664,7 +6724,8 @@ function PromptBox({ view, prompt, send, me, flip, onHover, onGoBack, interceptA
     }
     case 'chooseTargets': {
       const kind = prompt.data?.kind
-      const label = kind === 'site' ? 'site' : kind === 'unitOrSite' ? 'unit or site' : kind === 'unitOrAura' ? 'unit or aura' : kind === 'aura' ? 'aura' : 'unit'
+      // data.label names a mixed pick the kinds don't cover (Scatter: "unit, artifact or aura")
+      const label = prompt.data?.label ?? (kind === 'site' ? 'site' : kind === 'unitOrSite' ? 'unit or site' : kind === 'unitOrAura' ? 'unit or aura' : kind === 'aura' ? 'aura' : 'unit')
       return (
         <div className="promptbanner" data-promptbox="chooseTargets" data-target-kind={kind === 'site' ? 'site' : kind === 'aura' ? 'aura' : 'unit'}>
           {relabelCoords(prompt.title ?? '')} (click {kind === 'aura' ? 'an' : 'a'} {label} on the board)
@@ -6845,11 +6906,11 @@ function JudgePanel({ view, me, send, selectedUnitId, selectedSiteId, selectedAr
   // bury / submerge / surface a minion or artifact IN PLACE (setRegion grants Burrowing/Submerge so a plain
   // minion survives below). Only the terrain-appropriate below option is offered — underground under a land
   // site, underwater under a water one — and only when the square has a site to go beneath.
-  const regionButtons = (obj: { x: number; y: number; region?: Region }, id: string) => {
+  const regionButtons = (obj: { x: number; y: number; region: Region }, id: string) => {
     const site = (Object.values(view.sites) as any[]).find((s) => s.x === obj.x && s.y === obj.y && !s.isRubble)
     if (!site) return null
     const water = isWaterSite(view as any, site, getCard)
-    const cur = (obj.region ?? 'surface') as Region
+    const cur = obj.region
     const set = (r: Region) => judge({ k: 'setRegion', id, region: r })
     return (
       <label title="Surface, or send it below (underground on land, underwater in water)">
@@ -7295,7 +7356,7 @@ function JudgePanel({ view, me, send, selectedUnitId, selectedSiteId, selectedAr
               <button onClick={() => judge({ k: 'tap', id: art.id, tapped: !art.tapped })}>{art.tapped ? 'untap' : 'tap'}</button>
               <button
                 data-judge-moveart={art.id}
-                onClick={() => setMode({ m: 'judgePlace', op: 'moveArtifact', artifactId: art.id, player: me, region: art.region ?? 'surface' })}
+                onClick={() => setMode({ m: 'judgePlace', op: 'moveArtifact', artifactId: art.id, player: me, region: art.region })}
               >
                 move (click a square)
               </button>

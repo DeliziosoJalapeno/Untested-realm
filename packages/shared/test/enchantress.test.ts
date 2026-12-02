@@ -135,3 +135,66 @@ describe('Enchantress — an aura minion taken off the SURFACE dies (aura → ce
     expect(g.auras[r]).toBeTruthy()
   })
 })
+
+describe('Enchantress — an aura animated over the void is a minion in the void', () => {
+  // the aura minion occupies the aura's own locations: the void, where the aura covers a void square
+  // (auras occupy "the surface of sites and the void"). Without Voidwalk it is banished there (Keyword: Void).
+  const voidwalk = (u: { modifiers: unknown[] }) =>
+    u.modifiers.push({ kind: 'keyword', keyword: 'voidwalk', duration: 'permanent', turn: 0, sourcePlayer: 0 })
+
+  it('a single-site aura in the void → banished with its aura', () => {
+    const g = newGame(); keepBoth(g); g.turn = 5
+    const r = injectAura(g, 'Wildfire', { squares: [{ x: 2, y: 2 }], enteredTurn: 3 }) // no site at (2,2)
+    const u = animate(g, r, 'Wildfire')
+    const auraCard = g.auras[r].cardId
+    expect(u.region).toBe('void')
+    checkStateBased(g)
+    expect(g.units[u.id]).toBeUndefined()
+    expect(g.auras[r]).toBeUndefined()
+    expect(g.players[0].banished).toContain(auraCard)
+  })
+
+  it('…but with Voidwalk it lives there', () => {
+    const g = newGame(); keepBoth(g); g.turn = 5
+    const r = injectAura(g, 'Wildfire', { squares: [{ x: 2, y: 2 }], enteredTurn: 3 })
+    const u = animate(g, r, 'Wildfire')
+    voidwalk(u)
+    checkStateBased(g)
+    expect(g.units[u.id]).toBeTruthy()
+    expect(g.units[u.id].region).toBe('void')
+    expect(g.auras[r]).toBeTruthy()
+  })
+
+  it('a 2x2 aura partly over the void → banished (oversized footprint rule)', () => {
+    const g = newGame(); keepBoth(g); g.turn = 5
+    placeSite(g, 0, 'Spire', 1, 1); placeSite(g, 0, 'Spire', 2, 1) // (1,2) and (2,2) stay void
+    const r = injectAura(g, 'Eclipse', { squares: [{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 2 }], anchor: { x: 1, y: 1 }, enteredTurn: 3 })
+    const u = animate(g, r, 'Eclipse')
+    const auraCard = g.auras[r].cardId
+    checkStateBased(g)
+    expect(g.units[u.id]).toBeUndefined()
+    expect(g.players[0].banished).toContain(auraCard)
+  })
+
+  it('a wall between a site and the void → its void half is in the void, banished', () => {
+    const g = newGame(); keepBoth(g); g.turn = 5
+    placeSite(g, 0, 'Spire', 1, 1) // (2,1) stays void
+    const r = injectAura(g, 'Wall of Fire', { squares: [{ x: 1, y: 1 }], edge: { a: { x: 1, y: 1 }, b: { x: 2, y: 1 } }, enteredTurn: 3 })
+    const u = animate(g, r, 'Wall of Fire')
+    const auraCard = g.auras[r].cardId
+    expect(u.extraSquares?.[0]?.region).toBe('void')
+    checkStateBased(g)
+    expect(g.units[u.id]).toBeUndefined()
+    expect(g.players[0].banished).toContain(auraCard)
+  })
+
+  it('control: an aura wholly on sites animates on the surface and stays', () => {
+    const g = newGame(); keepBoth(g); g.turn = 5
+    placeSite(g, 0, 'Spire', 2, 2)
+    const r = injectAura(g, 'Wildfire', { squares: [{ x: 2, y: 2 }], enteredTurn: 3 })
+    const u = animate(g, r, 'Wildfire')
+    expect(u.region).toBe('surface')
+    checkStateBased(g)
+    expect(g.units[u.id]).toBeTruthy()
+  })
+})

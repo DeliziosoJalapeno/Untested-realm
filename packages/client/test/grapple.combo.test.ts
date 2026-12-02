@@ -27,7 +27,9 @@ describe('search finds spell combos by brute force', () => {
 
     const before = foeAv.life ?? 20
     const pow = effAttack(g, hippo) // 3
-    const cfg = { ...DEFAULT_SEARCH, timeBudgetMs: 8000 } // generous — this is a brute-force check
+    // generous — this is a brute-force check of ONE turn's tactics; the early-game multi-turn roll-forward
+    // (greedy, over randomly determinized hidden cards) is off, or its noise sometimes outbids the combo
+    const cfg = { ...DEFAULT_SEARCH, timeBudgetMs: 8000, earlyPlanUntilTurn: 0 }
     const acts: string[] = []
     let steps = 0
     while (steps++ < 80 && g.phase !== 'over' && g.activePlayer === 0) {

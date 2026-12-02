@@ -23,7 +23,7 @@ describe('battle popup waits for the attacker walk', () => {
     // one update carries BOTH the attacker's 2-step walk and the resolved battle
     const f = (h.state.flow = (h.state.flow ?? {}) as any)
     f.moveSeq = 1
-    f.moveAnim = [{ unitId: atk, name: 'Bone Jumble', squares: [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }], seq: 1 }]
+    f.moveAnim = [{ unitId: atk, name: 'Bone Jumble', squares: [{ x: 0, y: 1, region: 'surface' }, { x: 1, y: 1, region: 'surface' }, { x: 2, y: 1, region: 'surface' }], seq: 1 }]
     h.state.units[atk].x = 2; h.state.units[atk].y = 1
     f.battleReveal = { seq: 1, site: 'the open field', attackers: [], defenders: [], logs: [] }
     h.rerender()

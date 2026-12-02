@@ -48,6 +48,10 @@ def load_api():
         return json.load(r)
 
 
+# the API's rarity is wrong for these (owner-confirmed against the printed card)
+RARITY_FIXES = {"Reed Cord Measurer": "Exceptional"}
+
+
 def set_printing(card):
     ps = [p for p in card.get("printings") or [] if (p.get("set") or {}).get("code") == SET_CODE]
     ps.sort(key=lambda p: (p.get("meta") or {}).get("finish") != "Standard")
@@ -63,7 +67,7 @@ def entry(card, printing):
     return {
         "name": card["name"],
         "type": e.get("type"),
-        "rarity": e.get("rarity"),
+        "rarity": RARITY_FIXES.get(card["name"], e.get("rarity")),
         "cost": e.get("cost"),
         "attack": attack,
         "defence": defence,

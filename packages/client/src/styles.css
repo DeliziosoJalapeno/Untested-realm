@@ -2161,6 +2161,8 @@ button.autobattle:hover:not(:disabled) { background: #4a5cc0; }
 .handcard { width: 140px; cursor: pointer; border-radius: 6px; position: relative; }
 .handcard:hover { outline: 2px solid #ffd257; }
 .handcard.selected { outline: 3px solid #7fd18a; }
+/* shown but not pickable (Forgotten Tomb's non-minions) */
+.handcard.unpickable { filter: grayscale(1) brightness(0.55); opacity: 0.7; cursor: not-allowed; }
 .handimg { width: 100%; border-radius: 6px; display: block; }
 /* a caster-locked spell whose bonded caster is gone: a dead card in hand */
 .handcard.locked-dead { filter: grayscale(1) brightness(.55); cursor: not-allowed; }

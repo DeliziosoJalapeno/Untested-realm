@@ -30,7 +30,7 @@ describe('walk animation retriggers on every move', () => {
       const dest = route[route.length - 1]
       s.units[u].x = dest.x; s.units[u].y = dest.y
       ;(s.flow as any).moveSeq = seq
-      ;(s.flow as any).moveAnim = [...((s.flow as any).moveAnim ?? []), { unitId: u, name: 'Bone Jumble', squares: route, seq }]
+      ;(s.flow as any).moveAnim = [...((s.flow as any).moveAnim ?? []), { unitId: u, name: 'Bone Jumble', squares: route.map((q) => ({ ...q, region: 'surface' })), seq }]
       h.rerender()
       expect(ghost(h), `move #${seq} animates`).toBeTruthy()
       act(() => { vi.advanceTimersByTime(1500) }) // let the walk finish before the next move

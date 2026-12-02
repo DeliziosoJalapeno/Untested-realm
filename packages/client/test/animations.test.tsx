@@ -30,7 +30,7 @@ describe('board animations', () => {
     const s = h.state as GameState
     s.flow = s.flow ?? {}
     ;(s.flow as any).moveSeq = 1
-    ;(s.flow as any).moveAnim = [{ unitId: id, name: 'Bone Jumble', squares: [{ x: 0, y: 1 }, { x: 1, y: 1 }, { x: 2, y: 1 }], seq: 1 }]
+    ;(s.flow as any).moveAnim = [{ unitId: id, name: 'Bone Jumble', squares: [{ x: 0, y: 1, region: 'surface' }, { x: 1, y: 1, region: 'surface' }, { x: 2, y: 1, region: 'surface' }], seq: 1 }]
     h.rerender()
     expect(h.container.querySelector('.move-chip'), 'no floating chip overlay anymore').toBeFalsy()
     // the walk is a ghost built from the RECORD (so it plays even if the unit died); the real chip is hidden

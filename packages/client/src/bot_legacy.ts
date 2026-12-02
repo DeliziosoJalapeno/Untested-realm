@@ -241,9 +241,8 @@ function answerPrompt(state: GameState, me: PlayerId, prompt: any): Action {
     }
     case 'chooseCards': {
       const pick: number = prompt.data?.pick ?? 1
-      const total: number = (prompt.data?.cards ?? []).length
-      if (total === 0) return answer([])
-      return answer(Array.from({ length: Math.min(pick, total) }, (_, i) => i))
+      const idx: number[] = Array.isArray(prompt.data?.selectable) ? prompt.data.selectable : (prompt.data?.cards ?? []).map((_: unknown, i: number) => i)
+      return answer(idx.slice(0, pick))
     }
     case 'orderCards': {
       const cards: string[] = prompt.data?.cards ?? []
@@ -888,7 +887,7 @@ function siteAnchor(s: SiteState, me: PlayerId): UnitState {
 
 function artifactAnchor(state: GameState, a: any, me: PlayerId): UnitState {
   if (a.carriedBy && state.units[a.carriedBy]) return state.units[a.carriedBy]
-  return { id: a.id, name: a.name, controller: me, isAvatar: false, x: a.x, y: a.y, region: a.region ?? 'surface', damage: 0, tapped: false, enteredTurn: 0, modifiers: [], carrying: [], carryingUnits: [], usedThisTurn: {} } as unknown as UnitState
+  return { id: a.id, name: a.name, controller: me, isAvatar: false, x: a.x, y: a.y, region: a.region, damage: 0, tapped: false, enteredTurn: 0, modifiers: [], carrying: [], carryingUnits: [], usedThisTurn: {} } as unknown as UnitState
 }
 
 // ---------- unit turn ----------
