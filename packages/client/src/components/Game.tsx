@@ -1126,14 +1126,16 @@ function GameInner({
     }
   }, [lastLog])
 
-  // top-center toasts: every newly-appended log entry flashes for ~1s then fades.
-  // Compare against the last-seen length so re-renders don't re-enqueue old lines.
+  // top-center toasts: only the big moments flash over the board (an attack, a defence, a death, life
+  // lost), at most three at a time; the log beside the board has everything. (Every line used to flash,
+  // six at once over the board.) Compare against the last-seen length so re-renders don't re-enqueue.
   useEffect(() => {
     const len = view.log.length
     if (len > lastLogLen.current) {
       const fresh = view.log.slice(lastLogLen.current).map((e) => e.msg)
-      const added = fresh.map((msg) => ({ id: toastSeq.current++, msg }))
-      setToasts((prev) => [...prev, ...added])
+      const loud = (msg: string) => { const k = logKind(msg); return k === 'attack' || k === 'defend' || k === 'death' || (k === 'damage' && /loses \d+ life/.test(msg)) }
+      const added = fresh.filter(loud).map((msg) => ({ id: toastSeq.current++, msg: youGrammar(msg) }))
+      setToasts((prev) => [...prev, ...added].slice(-3))
       for (const t of added) {
         const timer = setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== t.id)), 3000)
         toastTimers.current.push(timer)
@@ -1181,6 +1183,19 @@ function GameInner({
   // drops onto the realm; a new turn sweeps a banner in. The first view only seeds the comparison, and
   // a take-back (the log got shorter) re-seeds silently. Floating numbers live in .fxlayer, a div React
   // renders empty and never reconciles, so adding to it can't disturb the board.
+  // an attack just declared (flow.lastAttack): shown on the board for a few seconds (AttackMark)
+  type LastAttack = { seq: number; turn: number; attacker: string; by: PlayerId; from: { x: number; y: number } | null; at: { x: number; y: number }; target: string; targetIsSite: boolean; noDefence: 'stealth' | 'undefendable' | null; defenders: number }
+  const [attackFx, setAttackFx] = useState<LastAttack | null>(null)
+  // the attack count when this screen opened: only attacks after that are shown (not a replayed old one)
+  const attackSeen = useRef<number>(((view.flow as any)?.lastAttack?.seq as number | undefined) ?? 0)
+  useEffect(() => {
+    const la = (view.flow as any)?.lastAttack as LastAttack | undefined
+    if (!la || la.seq === attackSeen.current) return
+    attackSeen.current = la.seq
+    setAttackFx(la)
+    const t = window.setTimeout(() => setAttackFx((cur) => (cur && cur.seq === la.seq ? null : cur)), 4200)
+    return () => window.clearTimeout(t)
+  }, [(view.flow as any)?.lastAttack?.seq])
   const fxPrev = useRef<{ dmg: Map<string, number>; life: number[]; units: Map<string, string>; sites: Set<string>; graves: Set<string>; logLen: number; winner: number | null; turn: number } | null>(null)
   const [turnBanner, setTurnBanner] = useState<{ key: number; text: string; mine: boolean } | null>(null)
   useLayoutEffect(() => {
@@ -3435,6 +3450,24 @@ function GameInner({
     if (name) showHover(name)
   }
 
+  // the log's header: the board marks of the computer's last turn on/off, and (desktop) the computer's pace
+  const logHead = (
+    <span className="loghead-ctl">
+      {trail && (
+        <button type="button" className={`loghead-btn ${trailShown ? 'on' : ''}`} aria-pressed={trailShown} data-log-marks
+          title={trailShown ? "The computer's last turn is marked on the board (arrows, damage, new cards). Click to clear the marks." : "Mark the computer's last turn on the board again"}
+          onClick={() => setTrailHiddenFor(trailShown ? trail.turn : null)}>🗺 Marks</button>
+      )}
+      {botControl && view.phase !== 'over' && !mobile && (botControl.stepMode ? (
+        <>
+          <button type="button" className="loghead-btn go" data-log-next disabled={!botControl.canAdvance} title="The computer's next action (D)" onClick={botControl.onNext}>▶ Next</button>
+          <button type="button" className="loghead-btn" title="Let the computer play on by itself" onClick={botControl.onAuto}>⏩ Auto</button>
+        </>
+      ) : (
+        <button type="button" className="loghead-btn" data-log-step title="Pause after each of the computer's actions (D)" onClick={botControl.onStep}>⏸ Step</button>
+      ))}
+    </span>
+  )
   // DESKTOP columns: the board column is the board's own width (+ its scroll gutter); the sidebar takes
   // the rest up to SIDEBAR_MAX, and anything past that pads the board column equally on both sides, so
   // an ultra-wide monitor gets more table around a centred board instead of an endless sidebar.
@@ -3696,11 +3729,7 @@ function GameInner({
       {mobile && logsOpen && (
         <div className="m-logs">
           <div className="m-logs-head"><b>Log</b><button onClick={() => setLogsOpen(false)}>✕</button></div>
-          {trail && (
-            <BotRecap trail={trail} playing={view.activePlayer === botControl?.botSeat} hidden={!trailShown}
-              onToggle={() => setTrailHiddenFor(trailShown ? trail.turn : null)} onPick={setHover} />
-          )}
-          <GameLog log={view.log} tail={60} onPick={setHover} />
+          <GameLog log={view.log} tail={60} onPick={setHover} me={isSpectator ? null : me} names={view.players.map((p) => p.name)} head={logHead} />
         </div>
       )}
 
@@ -4682,6 +4711,9 @@ function GameInner({
           {/* the computer's last turn: arrows for moves, tags for new cards / damage / deaths (botTrail.ts) */}
           {trailShown && <BotTrailMarks trail={trail!} flip={flip} />}
 
+          {/* an attack as it happens (either side): arrow, ringed target, and who can defend */}
+          {attackFx && <AttackMark key={`atk${attackFx.seq}`} atk={attackFx} me={isSpectator ? null : me} flip={flip} />}
+
           {/* spell-cast reveal (BOTH players): golden caster + spell name, plus EITHER a numbered
               damage grid OR red-glowing affected sites. Full brightness 2s, fades over the next 3s. */}
           {areaFx && (() => {
@@ -4884,12 +4916,8 @@ function GameInner({
                 ? <CastPanel info={castInfo} onClose={() => setCastInfo(null)} />
                 : oppPlay && <CardHover name={oppPlay} />}
         </div>
-        {trail && (
-          <BotRecap trail={trail} playing={view.activePlayer === botControl?.botSeat} hidden={!trailShown}
-            onToggle={() => setTrailHiddenFor(trailShown ? trail.turn : null)} onPick={setHover} />
-        )}
         {session.matchup && <MatchupPanel mine={session.matchup.decks[0]} theirs={session.matchup.decks[1]} compact={mobile} />}
-        <GameLog log={view.log} tail={40} onPick={setHover} />
+        <GameLog log={view.log} tail={40} onPick={setHover} me={isSpectator ? null : me} names={view.players.map((p) => p.name)} head={logHead} />
       </aside>
 
       {/* mulligan */}
@@ -5868,15 +5896,100 @@ function ShortcutsSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-function GameLog({ log, tail, onPick }: { log: { turn: number; msg: string }[]; tail: number; onPick: (name: string) => void }) {
+/** What a log line is about, for its icon and how loud it is. Attacks, damage and deaths stand out;
+ *  draws, moves and housekeeping are quiet. */
+type LogKind = 'attack' | 'defend' | 'damage' | 'death' | 'cast' | 'site' | 'life' | 'move' | 'draw' | 'turn' | 'quiet' | 'other'
+const LOG_ICON: Record<LogKind, string> = { attack: '⚔', defend: '🛡', damage: '💥', death: '💀', cast: '✨', site: '🏰', life: '❤', move: '➜', draw: '🂠', turn: '', quiet: '·', other: '•' }
+export function logKind(msg: string): LogKind {
+  if (/^— Turn \d+/.test(msg)) return 'turn'
+  if (/\battacks\b|lashes out|can't be defended/i.test(msg)) return 'attack'
+  if (/\bdefend|\bintercept|\bblocks?\b/i.test(msg)) return 'defend'
+  if (/\bdies\b|\bdestroyed\b|reduced to rubble|is banished|\bslain\b|\bkilled\b/i.test(msg)) return 'death'
+  if (/takes \d+ damage|is struck|deals \d+ damage|loses \d+ life|death'?s door/i.test(msg)) return 'damage'
+  if (/gains \d+ life|\bheals?\b/i.test(msg)) return 'life'
+  if (/\bcasts\b|\bechoes\b|\bconjures\b|\bsummons\b/i.test(msg)) return 'cast'
+  if (/\bplays .+ at\b|\bsite\b.*\bplayed\b/i.test(msg)) return 'site'
+  if (/\bmoves to\b|\bmoves\b/i.test(msg)) return 'move'
+  if (/\bdraws?\b/i.test(msg)) return 'draw'
+  if (/keeps their hand|mulligan|skips the first-turn draw|may mulligan/i.test(msg)) return 'quiet'
+  return 'other'
+}
+/** "You draws 3 cards" → "You draw 3 cards": the engine writes every player in the third person */
+const YOU_VERBS = 'draws|plays|casts|keeps|skips|loses|gains|moves|attacks|pays|mulligans|takes|summons|discards|banishes|sacrifices|uses|chooses|reveals|searches|shuffles|puts|returns|conjures|deals|strikes|wins|echoes|passes|concedes|spends|looks|picks|places|digs|flips|taps|untaps|carries|drops|heals|defends|intercepts'
+export function youGrammar(msg: string): string {
+  const fixed = msg.replace(new RegExp(`^You (${YOU_VERBS})\\b`), (_m, v: string) => `You ${v.endsWith('es') && /(ches|shes|sses|xes|oes)$/.test(v) ? v.slice(0, -2) : v.slice(0, -1)}`)
+  // "their" is the player's own in these ("You keep their hand", "You draw a card from their atlas");
+  // elsewhere it can mean the opponent's ("You banish their minion"), so it is left alone
+  return fixed.replace(/^(You (?:keep|draw|mulligan|shuffle)\b[^.]*?)\btheir\b/, '$1your')
+}
+
+/**
+ * The game log, grouped by turn: a header for each turn ("Turn 8 · Computer"), each line marked by whose
+ * it is (yours blue, theirs red) and by what happened (⚔ 💥 💀 ✨ 🏰 🛡…, attacks and deaths loud, draws
+ * and moves quiet). The last few turns show; older ones fold behind a button. It follows the newest line
+ * unless you've scrolled up. `head` holds the controls beside the title (board marks, the computer's pace).
+ */
+function GameLog({ log, tail, onPick, me = null, names = [], head }: {
+  log: { turn: number; msg: string; player?: PlayerId | null }[]; tail: number; onPick: (name: string) => void
+  me?: PlayerId | null; names?: string[]; head?: React.ReactNode
+}) {
   const [query, setQuery] = useState('')
+  const [showAll, setShowAll] = useState(false)
   const needle = query.trim().toLowerCase()
-  const lines = useMemo(
-    () => (needle ? log.filter((e) => relabelCoords(e.msg).toLowerCase().includes(needle)) : log.slice(-tail)),
-    [log, needle, tail],
-  )
+  const listRef = useRef<HTMLDivElement | null>(null)
+  const stick = useRef(true) // follow the newest line until the player scrolls up
+  // group into turns: "— Turn N: Name —" starts one; anything before the first is the setup
+  const groups = useMemo(() => {
+    const out: { turn: number; who: string | null; mine: boolean | null; lines: { msg: string; player?: PlayerId | null }[] }[] = []
+    let cur: (typeof out)[number] = { turn: 0, who: null, mine: null, lines: [] }
+    for (const e of log) {
+      const m = /^— Turn (\d+): (.+) —$/.exec(e.msg)
+      if (m) {
+        if (cur.lines.length || cur.turn) out.push(cur)
+        const who = m[2]
+        const seat = names.indexOf(who)
+        cur = { turn: Number(m[1]), who, mine: me === null || seat < 0 ? null : seat === me, lines: [] }
+      } else cur.lines.push(e)
+    }
+    if (cur.lines.length || cur.turn) out.push(cur)
+    return out
+  }, [log, me, names.join('|')])
+  const SHOW = 4
+  const visible = showAll ? groups : groups.slice(-SHOW)
+  const hiddenTurns = groups.length - visible.length
+  const hits = useMemo(() => (needle ? log.filter((e) => relabelCoords(e.msg).toLowerCase().includes(needle)) : []), [log, needle])
+  useEffect(() => {
+    const el = listRef.current
+    if (el && stick.current && !needle) el.scrollTop = el.scrollHeight
+  }, [log.length, needle, showAll])
+  // after a render the content keeps growing (fonts arrive, long lines wrap) and the box can shrink (the
+  // card preview above it grows): stay pinned to the newest line while the player is at the bottom
+  useEffect(() => {
+    const el = listRef.current
+    if (!el || typeof ResizeObserver === 'undefined' || !el.firstElementChild) return
+    const ro = new ResizeObserver(() => { if (stick.current && !needle) el.scrollTop = el.scrollHeight })
+    ro.observe(el.firstElementChild)
+    ro.observe(el) // the box itself shrinks when the card preview above it grows
+    return () => ro.disconnect()
+  }, [needle])
+  const side = (player: PlayerId | null | undefined, groupMine: boolean | null): string =>
+    player === undefined || player === null ? (groupMine === null ? 'neutral' : groupMine ? 'mine' : 'theirs') : me === null ? 'neutral' : player === me ? 'mine' : 'theirs'
+  const line = (e: { msg: string; player?: PlayerId | null }, i: number, groupMine: boolean | null, turn?: number) => {
+    const kind = logKind(e.msg)
+    return (
+      <div key={i} className={`logline k-${kind} s-${side(e.player, kind === 'attack' || kind === 'damage' || kind === 'death' ? groupMine : groupMine)}`} data-log-kind={kind}>
+        {turn !== undefined && <span className="logturn">T{turn}</span>}
+        <span className="logicon" aria-hidden="true">{LOG_ICON[kind]}</span>
+        <span className="logtext"><LogLine msg={youGrammar(e.msg)} onPick={onPick} /></span>
+      </div>
+    )
+  }
   return (
     <div className="logwrap">
+      <div className="loghead">
+        <b className="logtitle">Game log</b>
+        {head}
+      </div>
       <div className="logsearch">
         <input
           type="text"
@@ -5887,17 +6000,33 @@ function GameLog({ log, tail, onPick }: { log: { turn: number; msg: string }[]; 
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Escape') { setQuery(''); e.currentTarget.blur() } }}
         />
-        {needle && <span className="logcount">{lines.length} of {log.length}</span>}
+        {needle && <span className="logcount">{hits.length} of {log.length}</span>}
         {query && <button type="button" title="Clear search" aria-label="Clear search" onClick={() => setQuery('')}>✕</button>}
       </div>
-      <div className="log">
-        {needle && lines.length === 0 && <div className="logempty">No log lines match.</div>}
-        {lines.map((e, i) => (
-          <div key={i} className="logline">
-            {needle && <span className="logturn">T{e.turn}</span>}
-            <LogLine msg={e.msg} onPick={onPick} />
-          </div>
-        ))}
+      <div className="log" ref={listRef}
+        // only the player's own scrolling stops the log following the newest line (old turns folding away
+        // also fire scroll events); reaching the bottom again resumes it
+        onWheel={(e) => { if (e.deltaY < 0) stick.current = false }}
+        onTouchMove={() => { stick.current = false }}
+        onScroll={(e) => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 24) stick.current = true }}>
+        <div className="loginner">
+        {needle ? (
+          <>
+            {hits.length === 0 && <div className="logempty">No log lines match.</div>}
+            {hits.map((e, i) => line(e, i, null, e.turn))}
+          </>
+        ) : (
+          <>
+            {hiddenTurns > 0 && <button type="button" className="logmore" onClick={() => setShowAll(true)}>Show {hiddenTurns} earlier turn{hiddenTurns === 1 ? '' : 's'}</button>}
+            {visible.map((g) => (
+              <section key={`${g.turn}-${g.who}`} className={`logturngroup ${g.mine === null ? 'neutral' : g.mine ? 'mine' : 'theirs'}`} data-log-turn={g.turn}>
+                {g.turn > 0 && <div className="logturnhead">Turn {g.turn} · {g.mine ? 'You' : g.who}</div>}
+                {g.lines.map((e, i) => line(e, i, g.mine))}
+              </section>
+            ))}
+          </>
+        )}
+        </div>
       </div>
     </div>
   )
@@ -5997,6 +6126,56 @@ function cardDefOrNull(name: string): ReturnType<typeof getCard> | null {
 function revealCardName(rev: any): string {
   const candidates = [rev?.card, ...[/^(.+)'s ability$/, /^(.+) shoots!$/, / plays (.+)$/].map((re) => String(rev?.name ?? '').match(re)?.[1])]
   return candidates.find((c): c is string => typeof c === 'string' && !!c && !!cardDefOrNull(c)) ?? ''
+}
+
+/**
+ * An attack as it happens: an arrow from the square the attacker came from (red for theirs, blue for
+ * yours), the target square ringed and pulsing, and a callout over it naming attacker and target and
+ * saying whether it can be defended (Stealth, "can't be defended", nobody able to, or choose defenders).
+ * Drawn in the board's overlay coordinates like the cast arrows, so it tilts with the table view.
+ */
+function AttackMark({ atk, me, flip }: { atk: { attacker: string; by: PlayerId; from: { x: number; y: number } | null; at: { x: number; y: number }; target: string; noDefence: 'stealth' | 'undefendable' | null; defenders: number }; me: PlayerId | null; flip: boolean }) {
+  const centre = (s: { x: number; y: number }) => {
+    const col = flip ? GRID_W - 1 - s.x : s.x
+    const row = flip ? s.y : GRID_H - 1 - s.y
+    return { cx: col * (SQ_W + GAP) + SQ_W / 2, cy: row * (SQ_H + GAP) + SQ_H / 2 }
+  }
+  const mine = me !== null && atk.by === me
+  const W = GRID_W * (SQ_W + GAP) - GAP
+  const H = GRID_H * (SQ_H + GAP) - GAP
+  const b = centre(atk.at)
+  const arrow = atk.from ? (() => {
+    const a = centre(atk.from!)
+    const dx = b.cx - a.cx, dy = b.cy - a.cy, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len
+    return { x1: a.cx + ux * 26, y1: a.cy + uy * 26, x2: b.cx - ux * 40, y2: b.cy - uy * 40 }
+  })() : null
+  // the arrow comes in from above (on screen) → the callout goes below the square; otherwise above it
+  const below = !!atk.from && centre(atk.from).cy < b.cy
+  const iDefend = me !== null && atk.by !== me
+  const note = atk.noDefence === 'stealth' ? 'Stealth: can\'t be defended'
+    : atk.noDefence === 'undefendable' ? 'Can\'t be defended'
+    : atk.defenders === 0 ? 'No unit could defend'
+    : iDefend ? 'Choose your defenders' : 'Defenders may step in'
+  return (
+    <div className={`attackfx ${mine ? 'mine' : 'theirs'}`} data-attack-mark aria-hidden="true">
+      {arrow && (
+        <svg className="attackfx-arrow" width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+          <defs>
+            <marker id="attackfx-head" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+          <line {...arrow} className="attackfx-line" markerEnd="url(#attackfx-head)" />
+        </svg>
+      )}
+      <div className="attackfx-ring" style={overlayRect([atk.at], flip)} />
+      {/* the callout sits on the side AWAY from the arrow, so it never covers where the attacker came from */}
+      <div className={`attackfx-callout ${below ? 'below' : ''}`} style={{ position: 'absolute', left: b.cx, top: below ? b.cy + SQ_H / 2 + 6 : b.cy - SQ_H / 2 - 6 }}>
+        <b>⚔ {atk.attacker} attacks {atk.target}</b>
+        <span className={atk.noDefence || atk.defenders === 0 ? 'nodef' : ''}>{note}</span>
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -6110,31 +6289,6 @@ function BotTrailMarks({ trail, flip }: { trail: BotTrail; flip: boolean }) {
         </div>
       ))}
     </>
-  )
-}
-
-/**
- * The computer's turn, listed by the board (sidebar, above the log; the 📜 panel on phones): what its
- * actions wrote to the log, and only that, newest at the bottom. Card names hover like the log's.
- */
-function BotRecap({ trail, playing, hidden, onToggle, onPick }: { trail: BotTrail; playing: boolean; hidden: boolean; onToggle: () => void; onPick: (name: string) => void }) {
-  const listRef = useRef<HTMLDivElement | null>(null)
-  useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight }, [trail.rev])
-  return (
-    <div className={`botrecap${playing ? ' playing' : ''}`} data-botrecap>
-      <div className="botrecap-head">
-        <b>🤖 {playing ? `Computer's turn ${trail.turn}` : `Computer's last turn (${trail.turn})`}</b>
-        <button type="button" onClick={onToggle} title={hidden ? 'Show the marks on the board again' : 'Take this turn’s marks off the board'}>
-          {hidden ? 'Show marks' : 'Hide marks'}
-        </button>
-      </div>
-      <div className="botrecap-list" ref={listRef}>
-        {trail.lines.length === 0 && <div className="botrecap-empty">{playing ? 'Thinking…' : 'Nothing to report.'}</div>}
-        {trail.lines.map((l, i) => (
-          <div key={i} className="botrecap-line"><LogLine msg={l.msg} onPick={onPick} /></div>
-        ))}
-      </div>
-    </div>
   )
 }
 

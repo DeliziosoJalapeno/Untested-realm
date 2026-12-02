@@ -3506,3 +3506,75 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 .deckbuilder button.db-add { font-weight: 700; color: #2a1c08; background: linear-gradient(#f0cf7f, #c9962e); border: 1px solid #f6dc95; }
 .deckbuilder button.db-add:hover:not(:disabled) { background: linear-gradient(#f7dc97, #d6a33a); }
 .db-msg { margin: 6px 0; font-size: 13px; opacity: .9; }
+
+/* ════════════════════════════════════════════════════════════════════════════════════════════
+   THE GAME LOG: one panel, grouped by turn. A header per turn, each line marked by whose it is
+   (yours blue, theirs red, neutral grey) and what happened: attacks, damage and deaths stand out,
+   draws, moves and housekeeping are quiet. Its header holds the board-marks switch and the
+   computer's pace (⏸ Step / ▶ Next / ⏩ Auto), so nothing floats over the log.
+   ════════════════════════════════════════════════════════════════════════════════════════════ */
+.loghead { display: flex; align-items: center; gap: 6px; padding: 6px 8px 4px; }
+.loghead .logtitle { font: 700 12px 'Cinzel', Georgia, serif; letter-spacing: .08em; text-transform: uppercase; color: #c9bda4; margin-right: auto; }
+.loghead-ctl { display: inline-flex; gap: 4px; }
+.loghead-btn { font-size: 11px; padding: 2px 8px; margin: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(214, 170, 100, 0.25); color: #c9bda4; cursor: pointer; }
+.loghead-btn.on { color: #f3dfb5; border-color: rgba(214, 170, 100, 0.6); background: rgba(122, 88, 36, 0.35); }
+.loghead-btn.go { color: #eafff0; background: #2e7d46; border-color: #3fa15e; font-weight: 600; }
+.loghead-btn:disabled { opacity: .45; cursor: default; }
+.log { font-size: 12.5px; line-height: 1.38; padding: 4px 8px 10px; }
+.logturngroup { margin-top: 8px; }
+.logturngroup:first-child { margin-top: 0; }
+.logturnhead {
+  position: sticky; top: 0; z-index: 1; margin: 0 -8px 3px; padding: 3px 10px;
+  font: 700 11px 'Cinzel', Georgia, serif; letter-spacing: .07em; text-transform: uppercase;
+  background: #1b1d2b; border-top: 1px solid #303752; border-bottom: 1px solid #303752; color: #b8bfd6;
+}
+.logturngroup.mine .logturnhead { color: #9ccfff; box-shadow: inset 3px 0 0 #5aa9ff; }
+.logturngroup.theirs .logturnhead { color: #ffb4a8; box-shadow: inset 3px 0 0 #ff7a6a; }
+.logline { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: baseline; gap: 4px; padding: 2px 4px 2px 6px; border-bottom: none; border-left: 2px solid transparent; border-radius: 3px; color: #c9cee0; }
+.logline:has(.logturn) { grid-template-columns: auto 18px minmax(0, 1fr); }
+.logline .logicon { text-align: center; font-size: 11px; opacity: .85; }
+.logline.s-mine { border-left-color: rgba(90, 169, 255, 0.55); }
+.logline.s-theirs { border-left-color: rgba(255, 122, 106, 0.55); }
+.logline.k-move, .logline.k-draw, .logline.k-quiet { color: #8e95ad; font-size: 11.5px; }
+.logline.k-other { color: #c9cee0; }
+.logline.k-cast, .logline.k-site { color: #e6e9f5; }
+.logline.k-attack { margin: 3px 0; padding: 4px 6px; font-weight: 600; color: #ffe1d9; background: rgba(255, 90, 60, 0.16); border-left: 3px solid #ff6a50; }
+.logline.k-attack.s-mine { color: #dceeff; background: rgba(90, 169, 255, 0.14); border-left-color: #5aa9ff; }
+.logline.k-defend { font-weight: 600; color: #d9f3ff; background: rgba(90, 169, 255, 0.10); }
+.logline.k-damage { color: #ffc0b0; }
+.logline.k-death { color: #ffd0c8; font-weight: 600; }
+.logline.k-life { color: #b9f0c4; }
+.logmore { display: block; width: 100%; margin: 0 0 6px; padding: 3px; font-size: 11px; background: transparent; border: 1px dashed #3a4060; color: #9aa0b5; cursor: pointer; }
+/* stepping through the computer's turn: the paused bar sits at the top centre, clear of the log */
+.botstepbar { top: 52px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); }
+
+/* AN ATTACK AS IT HAPPENS: arrow from where the attacker came, the target ringed, a callout saying
+   who attacks what and whether it can be defended. Red for theirs, blue for yours; ~4s, then gone. */
+.attackfx { position: absolute; inset: 0; pointer-events: none; z-index: 30; --atk: #ff5a40; --atk-soft: rgba(255, 90, 64, .28); animation: attackfx-out 4.2s ease forwards; }
+.attackfx.mine { --atk: #5aa9ff; --atk-soft: rgba(90, 169, 255, .26); }
+.attackfx-arrow { position: absolute; left: 0; top: 0; overflow: visible; color: var(--atk); }
+.attackfx-line { stroke: var(--atk); stroke-width: 9; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--atk)); stroke-dasharray: 600; stroke-dashoffset: 600; animation: attackfx-draw .45s ease-out forwards; }
+.attackfx-ring { box-sizing: border-box; border: 4px solid var(--atk); border-radius: 10px; box-shadow: 0 0 0 4px var(--atk-soft), 0 0 26px var(--atk), inset 0 0 22px var(--atk-soft); animation: attackfx-pulse .9s ease-in-out 4; }
+.attackfx-callout {
+  transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 2px; white-space: nowrap;
+  padding: 6px 12px; border-radius: 10px; background: rgba(18, 14, 20, .94); border: 2px solid var(--atk);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .6); color: #fff; font-size: 15px; animation: attackfx-pop .3s ease-out;
+}
+.attackfx-callout b { font: 700 16px 'Cinzel', Georgia, serif; letter-spacing: .02em; color: #fff; }
+.attackfx-callout span { font-size: 13px; color: #d9dcea; }
+.attackfx-callout span.nodef { color: #ffcf6b; font-weight: 600; }
+@keyframes attackfx-draw { to { stroke-dashoffset: 0; } }
+@keyframes attackfx-pulse { 50% { box-shadow: 0 0 0 8px var(--atk-soft), 0 0 40px var(--atk), inset 0 0 30px var(--atk-soft); } }
+@keyframes attackfx-pop { from { opacity: 0; transform: translate(-50%, -80%) scale(.9); } }
+@keyframes attackfx-out { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .attackfx, .attackfx-line, .attackfx-ring, .attackfx-callout { animation: none; } .attackfx-line { stroke-dashoffset: 0; } }
+
+.attackfx-callout.below { transform: translate(-50%, 0); }
+.attackfx-callout { padding: 8px 16px; }
+.attackfx-callout b { font-size: 21px; }
+.attackfx-callout span { font-size: 16px; }
+
+.log { padding-top: 0; }
+
+.m-logs .loghead .logtitle { display: none; } /* the phone's log panel already has its own title */
+.m-logs .loghead:not(:has(button)) { display: none; }

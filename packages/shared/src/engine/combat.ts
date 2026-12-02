@@ -589,6 +589,24 @@ function openDefendWindow(state: GameState, attacker: UnitState, target: { unitI
     })
   }
 
+  // What the board shows for this attack (an arrow from where the attacker came, the target ringed, a
+  // callout) and why nobody was asked to defend it. A Stealth attack or a "can't be defended" one is
+  // said in the log too: an attack the defender never got a say in otherwise looked like a bug.
+  {
+    const from = state.flow?.lastStepFrom
+    const cameFrom = from && from.unitId === attacker.id && from.turn === state.turn && !(from.x === loc.x && from.y === loc.y) ? { x: from.x, y: from.y } : null
+    const noDefence = attacker.stealth ? 'stealth' : undefendable ? 'undefendable' : null
+    state.flow = state.flow ?? {}
+    state.flow.lastAttack = {
+      seq: ((state.flow.lastAttack?.seq as number | undefined) ?? 0) + 1, turn: state.turn,
+      attackerId: attacker.id, attacker: attacker.name, by: attacker.controller,
+      from: cameFrom, at: { x: loc.x, y: loc.y }, target: tUnit?.name ?? tSite?.name ?? '', targetIsSite: !tUnit,
+      noDefence, defenders: candidates.length,
+    }
+    if (noDefence === 'stealth') pushLog(state, attacker.controller, `${attacker.name} has Stealth: this attack can't be defended.`)
+    else if (noDefence === 'undefendable') pushLog(state, attacker.controller, `This attack can't be defended.`)
+  }
+
   // the attack IS the interaction that breaks Stealth — now that the (un)defendable
   // window has been decided, the token is spent.
   breakStealth(state, attacker)

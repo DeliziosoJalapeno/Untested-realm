@@ -1873,18 +1873,13 @@ export default function App() {
               onNextLesson={(id) => startLesson(id)}
             />
           )}
-          {!mm.mobile && session.kind === 'bot' && !session.tutorial && localRef.current && (session.stepBot ? botNeedsToAct(localRef.current, 1) : true) && (
+          {/* stepping through the computer's turn: the paused bar sits at the top centre, clear of the log
+              (⏸ Step / ⏩ Auto also live in the log's header) */}
+          {!mm.mobile && session.kind === 'bot' && !session.tutorial && localRef.current && session.stepBot && botNeedsToAct(localRef.current, 1) && (
             <div className="botstepbar">
-              {session.stepBot ? (
-                <>
-                  <span>🤖 Computer's turn — paused</span>
-                  <button className="botstep-next" title="Next computer action (D)" onClick={runBotStep}>▶ Next action</button>
-                  <button className="botstep-auto" onClick={() => setSession((cur) => (cur ? { ...cur, stepBot: false } : cur))}>⏩ Resume auto</button>
-                </>
-              ) : (
-                // fast-forward is running — let the player drop back into step mode at any time
-                <button className="botstep-step" onClick={() => setSession((cur) => (cur ? { ...cur, stepBot: true } : cur))}>⏸ Step through actions</button>
-              )}
+              <span>🤖 Computer's turn — paused</span>
+              <button className="botstep-next" title="Next computer action (D)" onClick={runBotStep}>▶ Next action</button>
+              <button className="botstep-auto" onClick={() => setSession((cur) => (cur ? { ...cur, stepBot: false } : cur))}>⏩ Resume auto</button>
             </div>
           )}
           {botThinking && (
