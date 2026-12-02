@@ -1796,12 +1796,146 @@ export const featuredDecks: DeckList[] = [
       "Arc Lightning": 1
     }
   },
+  // IntExp Fire Edges (2 Dec 2026): IntExp with Fire for speed. Fire Necromancer and Burnt Toasties run 13-15 Charge
+  // creatures and no ramp, so the Earth ramp and slow cards (Land Surveyor, Landmass, Overflow, Ferryman's Coin,
+  // Research, Thunderstorm) make way for 1-Fire two-drops: Wild Fanatic and War Horse (Charge), Vile Imp (+11.7 when
+  // drawn in Play Sorcery Online's Interrogator games) and Quarrelsome Kobolds (+10.2). The edge-crossing package
+  // stays: Sissi Marksmen, The White Death, Jussi Puffins, Polar Bears, Ruler of Thul. Air main with a Water and a
+  // Fire splash, on all three dual sites: Lighthouse (Air/Water), Ruins (Air/Fire), Oasis (Fire/Water).
+  {
+    "name": "IntExp Fire Edges",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Ring of Morrigan": 1,
+      "Sling Pixies": 2,
+      "The White Death": 1,
+      "Sissi Marksmen": 3,
+      "Forsaken": 3,
+      "Jussi Puffins": 3,
+      "Cloud Spirit": 2,
+      "Wild Fanatic": 4,
+      "War Horse": 3,
+      "Vile Imp": 3,
+      "Toolbox": 2,
+      "Riptide": 3,
+      "Blink": 2,
+      "Lightning Bolt": 2,
+      "Chain Lightning": 1,
+      "Gibbous Nightgaunts": 3,
+      "Lone Wolf": 2,
+      "Phase Assassin": 3,
+      "Polar Bears": 3,
+      "Quarrelsome Kobolds": 3,
+      "Scatter": 1,
+      "Gyre Hippogriffs": 3,
+      "Ruler of Thul": 1,
+      "Upwelling": 2,
+      "Daperyll Vampire": 3,
+      "Whirling Blades": 1
+    },
+    "atlas": {
+      "Lighthouse": 3,
+      "Ruins": 3,
+      "Oasis": 3,
+      "Mountain Peaks": 3,
+      "Lone Tower": 1,
+      "Dark Tower": 1,
+      "Gothic Tower": 1,
+      "Wuthering Heights": 2,
+      "Updraft Ridge": 1,
+      "Troll Bridge": 3,
+      "Deep Sea": 2,
+      "Innsmouth Dock": 1,
+      "Red Desert": 2,
+      "Town": 2,
+      "Sinkhole": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Lightning Bolt": 1,
+      "Blink": 1,
+      "Riptide": 1,
+      "Displace": 1,
+      "Disenchant": 1,
+      "Drown": 1,
+      "Arc Lightning": 1,
+      "Heat Ray": 1,
+      "Joust!": 1
+    }
+  },
+  // IntExp Globe (2 Dec 2026): pure Air/Fire Interrogator. Magellan Globe connects opposite edges (for both players),
+  // so War Horse, Wild Fanatic, Snapjaw Raptor and Saracen Raiders charge across them, while Sissi Marksmen and
+  // The White Death shoot from range. Arc Lightning and one Infiltrate stand in for Water's bounce against big
+  // blockers. Loses Polar Bears, Jussi Puffins and Ruler of Thul.
+  {
+    "name": "IntExp Globe",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Ring of Morrigan": 1,
+      "Sling Pixies": 2,
+      "Magellan Globe": 2,
+      "The White Death": 1,
+      "Sissi Marksmen": 3,
+      "Forsaken": 3,
+      "Cloud Spirit": 2,
+      "Wild Fanatic": 4,
+      "War Horse": 3,
+      "Vile Imp": 3,
+      "Snapjaw Raptor": 3,
+      "Toolbox": 2,
+      "Blink": 2,
+      "Lightning Bolt": 2,
+      "Chain Lightning": 1,
+      "Heat Ray": 1,
+      "Gibbous Nightgaunts": 3,
+      "Lone Wolf": 2,
+      "Phase Assassin": 3,
+      "Quarrelsome Kobolds": 3,
+      "Infiltrate": 1,
+      "Gyre Hippogriffs": 3,
+      "Hotwheel": 2,
+      "Saracen Raiders": 2,
+      "Arc Lightning": 2,
+      "Daperyll Vampire": 3,
+      "Whirling Blades": 1
+    },
+    "atlas": {
+      "Ruins": 3,
+      "Mountain Peaks": 3,
+      "Active Volcano": 2,
+      "Lone Tower": 1,
+      "Dark Tower": 1,
+      "Gothic Tower": 1,
+      "Wuthering Heights": 2,
+      "Updraft Ridge": 2,
+      "Cloud City": 1,
+      "Watchtower": 1,
+      "Red Desert": 3,
+      "Arid Desert": 3,
+      "Vesuvius": 1,
+      "Troll Bridge": 2,
+      "Town": 2,
+      "Sinkhole": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Lightning Bolt": 1,
+      "Blink": 1,
+      "Displace": 1,
+      "Disenchant": 1,
+      "Arc Lightning": 1,
+      "Heat Ray": 1,
+      "Joust!": 1,
+      "Minor Explosion": 1,
+      "Firebolts": 1
+    }
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
