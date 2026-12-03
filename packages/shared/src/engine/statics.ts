@@ -350,6 +350,30 @@ export function protectedFromSites(state: GameState, unit: UnitState): boolean {
   return protectionsOf(state, unit).includes('sites')
 }
 
+/** What makes `unit` Protected from sites right now, by card name, for the log ("Protected from sites by
+ *  Highgate Guide"). Null when it isn't protected. Mirrors protectedFromSites. */
+export function siteProtectionSource(state: GameState, unit: UnitState): string | null {
+  if (!protectedFromSites(state, unit)) return null
+  if (!(state.units[unit.id] && isDisabled(state, unit))) {
+    for (const id of unit.carrying) {
+      const a = state.artifacts[id]
+      if (a && artScript(state, a)?.bearerIgnoresSites) return a.name
+    }
+  }
+  if (getScript(unit.name)?.ignoresSites && !abilitiesOff(state, unit)) return unit.name
+  for (const h of (state.flow?.hummocks ?? []) as { siteId: string; player: PlayerId }[]) {
+    const site = state.sites[h.siteId]
+    if (!site || site.isRubble || unit.controller !== h.player || unit.region === 'void' || siteSilenced(state, site)) continue
+    if (nearbySquaresW(state, site.x, site.y).some((q) => q.x === unit.x && q.y === unit.y)) return site.name
+  }
+  for (const src of Object.values(state.units)) {
+    if (src.id === unit.id) continue
+    const grant = getScript(src.name)?.grantsProtection
+    if (grant && !abilitiesOff(state, src) && grant(state, src.id, unit).includes('sites')) return src.name
+  }
+  return 'an effect'
+}
+
 // names of the scripts that lend protection, so protectionsOf can skip the board scan when none is in play
 let protectorNames: Set<string> | null = null
 let protectorNamesOf = -1 // scriptedNames.size the set was built for (a script registered later rebuilds it)

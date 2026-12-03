@@ -4,7 +4,7 @@ import { GRID_H, GRID_W, inBounds, isOrthAdjacent, isDiagAdjacent, siteAt, isWat
 import { emitUnitMoved, makeCtx, pushLog, recordMoveAnim } from './effects'
 import { detachFromCarrier, syncCarried } from './carrying'
 import { getScript } from '../cards/scripts/registry'
-import { abilitiesOff, effKeywords, isDisabled, isUnmodifiable, immobilizeImmune, terrainAt, siteSilenced, artifactSilenced, protectedFromSites } from './statics'
+import { abilitiesOff, effKeywords, isDisabled, isUnmodifiable, immobilizeImmune, terrainAt, siteSilenced, artifactSilenced, protectedFromSites, siteProtectionSource } from './statics'
 
 
 /** Do the SITE / artifact entry restrictions (Gnome Hollows' power cap, Great Wall, walls…) permit
@@ -31,6 +31,18 @@ export function siteEntryAllowed(state: GameState, unit: UnitState, from: Step, 
     if (!script.entryFilter(state, a.id, unit, from, to)) return false
   }
   return true
+}
+
+/** A step a SITE would normally forbid (Gnome Hollows' power cap, Great Wall…) that the unit may take only
+ *  because it is Protected from sites — the log says so, or the move looks like a broken rule. */
+function siteBanIgnored(state: GameState, unit: UnitState, from: Step, to: Step): string | null {
+  if (!protectedFromSites(state, unit)) return null
+  for (const s of Object.values(state.sites)) {
+    const script = getScript(s.name)
+    if (!script?.entryFilter || siteSilenced(state, s)) continue
+    if (!script.entryFilter(state, s.id, unit, from, to)) return `${unit.name} ignores ${s.name}: it is Protected from sites by ${siteProtectionSource(state, unit)}.`
+  }
+  return null
 }
 
 /** Is the WHOLE multi-square footprint of an oversized (2x2) / rigid-body (wall, Rack-stretched) unit
@@ -700,9 +712,11 @@ export function resolveMovement(state: GameState, unit: UnitState, path: Step[],
       const dy = step.y - from.y
       unit.extraSquares = unit.extraSquares!.map((s) => ({ ...s, x: s.x + dx, y: s.y + dy }))
     }
+    const ignoredBan = siteBanIgnored(state, unit, from, step)
     unit.x = step.x
     unit.y = step.y
     unit.region = step.region
+    if (ignoredBan) pushLog(state, unit.controller, ignoredBan)
     // Stepping off your carrier's square ends the ride NOW (rulebook: a carried unit that moves where
     // its carrier isn't ceases to be carried) — before this step's entry triggers run. Otherwise a
     // trigger's checkStateBased (flipped-Druid thorns, Briar Patch…) re-syncs the still-"carried" mover

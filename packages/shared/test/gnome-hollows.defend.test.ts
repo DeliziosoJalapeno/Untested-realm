@@ -52,3 +52,32 @@ describe('Gnome Hollows: a strong rider can\'t be carried in to defend', () => {
     expect(r.tapped, 'and does not defend').toBe(false)
   })
 })
+
+describe('Gnome Hollows: Protected from sites lets a strong unit in, and the log says why', () => {
+  it('a 4-power defender next to Highgate Guide may defend the Hollows; the log names the Guide', () => {
+    const g: any = newGame(); keepBoth(g)
+    const site = placeSite(g, 1, 'Gnome Hollows', 2, 2)
+    placeSite(g, 1, 'Spire', 2, 3); placeSite(g, 1, 'Spire', 1, 3)
+    placeSite(g, 0, 'Spire', 2, 1)
+    const atk = summonCard(g, 0, 'Foot Soldier', 2, 1); atk.enteredTurn = -5
+    const paladins = summonCard(g, 1, 'Paladins of Bazia', 2, 3); paladins.enteredTurn = -5
+    const guide = summonCard(g, 1, 'Highgate Guide', 1, 3); guide.enteredTurn = -5
+    applyAction(g, 0, { t: 'moveAttack', unitId: atk.id, path: [{ x: 2, y: 2, region: 'surface' }], attack: { site: site.id } })
+    const p = defendPrompt(g)
+    expect(p.data.candidates, 'protected from sites, the Paladins may come').toContain(paladins.id)
+    applyAction(g, 1, { t: 'prompt', promptId: p.id, choice: [paladins.id] })
+    const msgs = g.log.map((l: any) => l.msg)
+    expect(msgs).toContain('Paladins of Bazia ignores Gnome Hollows: it is Protected from sites by Highgate Guide.')
+  })
+
+  it('without the Guide the Paladins are not offered, and no note is logged for an allowed entry', () => {
+    const g: any = newGame(); keepBoth(g)
+    const site = placeSite(g, 1, 'Gnome Hollows', 2, 2)
+    placeSite(g, 1, 'Spire', 2, 3); placeSite(g, 0, 'Spire', 2, 1)
+    const atk = summonCard(g, 0, 'Foot Soldier', 2, 1); atk.enteredTurn = -5
+    const paladins = summonCard(g, 1, 'Paladins of Bazia', 2, 3); paladins.enteredTurn = -5
+    applyAction(g, 0, { t: 'moveAttack', unitId: atk.id, path: [{ x: 2, y: 2, region: 'surface' }], attack: { site: site.id } })
+    expect(defendPrompt(g)?.data.candidates ?? []).not.toContain(paladins.id)
+    expect(g.log.some((l: any) => /ignores/.test(l.msg))).toBe(false)
+  })
+})
