@@ -36,7 +36,7 @@ describe('Seer-style peek prompt + log card links', () => {
     ;(g as any).log = [{ player: 0, msg: 'Alice casts Fireball at the front line.' }]
     const h = new GameHarness(g).mount(); active = h
     const root = h.container
-    const ref = [...root.querySelectorAll('.log .cardref')].find((s) => s.textContent === 'Fireball')
+    const ref = [...root.querySelectorAll('.log .cardref, .logstrip .cardref')].find((s) => s.textContent === 'Fireball')
     expect(ref, 'Fireball is a clickable card reference').toBeTruthy()
     expect(ref!.className, 'coloured by element (Fireball is fire)').toContain('elem-fire')
   })
@@ -46,7 +46,7 @@ describe('Seer-style peek prompt + log card links', () => {
     ;(g as any).log = [{ player: 0, msg: 'Alice casts Fireball at the front line.' }]
     const h = new GameHarness(g).mount(); active = h
     const root = h.container
-    const ref = [...root.querySelectorAll('.log .cardref')].find((s) => s.textContent === 'Fireball') as HTMLElement
+    const ref = [...root.querySelectorAll('.log .cardref, .logstrip .cardref')].find((s) => s.textContent === 'Fireball') as HTMLElement
     expect(ref).toBeTruthy()
     fireEvent.mouseEnter(ref); h.rerender()
     const panel = root.querySelector('.preview .hovercard')

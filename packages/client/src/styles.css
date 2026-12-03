@@ -3659,3 +3659,34 @@ button.cempile:hover { border-color: #8a93ff; background: rgba(120, 130, 255, .0
 /* the log header wraps on a narrow sidebar instead of pushing Step / Next off the edge */
 .loghead { flex-wrap: wrap; row-gap: 4px; }
 .loghead-ctl { flex-wrap: wrap; }
+
+/* ── Log out of the side column (the default): the card gets the whole column, the newest lines sit in a
+   strip under it, and the whole log opens large over the board (📜 / L). ── */
+.game:not(.mobile) > .sidebar.log-panel > .preview { flex: 1 1 auto; }
+.game:not(.mobile) > .sidebar.log-panel > .preview .hovercard > .hoverimg { max-width: 100%; flex: 0 1 auto; height: auto; } /* text right under the picture; it shrinks only when space runs out */
+.logstrip { flex: 0 0 auto; border-top: 1px solid #303752; padding: 4px 8px 8px; }
+.logstrip-head { display: flex; align-items: center; gap: 8px; padding: 2px 0 4px; }
+.logstrip-head .logtitle { font: 700 12px 'Cinzel', Georgia, serif; letter-spacing: .08em; text-transform: uppercase; color: #c9bda4; }
+.logstrip-turn { font-size: 11px; color: #8e95ad; margin-right: auto; }
+.logstrip-open { margin-left: auto; }
+.logstrip-open kbd { font-size: 10px; padding: 0 4px; margin-left: 4px; border: 1px solid rgba(214, 170, 100, 0.35); border-radius: 3px; opacity: .8; }
+.logstrip-lines { font-size: 12px; line-height: 1.35; }
+.logstrip .logline .logtext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logstrip .logempty { color: #6f7690; font-style: italic; }
+.logdrawer-dim { position: absolute; top: 0; bottom: 0; left: 0; z-index: 140; background: rgba(5, 7, 14, 0.55); }
+.logdrawer { position: absolute; top: 52px; bottom: 14px; left: 14px; z-index: 141; display: flex; flex-direction: column; min-width: 0;
+  background: #151826f7; border: 1px solid rgba(214, 170, 100, 0.5); border-radius: 12px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65); overflow: hidden; }
+.logdrawer .logwrap { flex: 1; min-height: 0; border-top: none; }
+.logdrawer .loghead { padding: 10px 14px 6px; }
+.logdrawer .loghead .logtitle { font-size: 15px; }
+.logdrawer .logsearch { padding: 4px 14px 8px; }
+.logdrawer .logsearch input { font-size: 14px; padding: 5px 8px; }
+.logwrap.wide .logsplit { flex-direction: row; gap: 12px; padding: 0 14px 14px; }
+.logwrap.wide .loghalf { flex: 1 1 0; min-width: 0; border: 1px solid #303752; border-radius: 8px; overflow: hidden; }
+.logwrap.wide .loghalf-title { font-size: 13px; padding: 7px 12px; }
+.logwrap.wide .log { font-size: 14px; line-height: 1.5; padding: 4px 12px 10px; }
+.logwrap.wide .logline.k-move, .logwrap.wide .logline.k-draw, .logwrap.wide .logline.k-quiet { font-size: 13px; }
+.logwrap.wide .logdivider { font-size: 12px; }
+
+/* the side column fits its grid slot: wide content (a card name, the log header) used to push it ~20px past the right edge of the screen */
+.game:not(.mobile) > .sidebar { min-width: 0; }

@@ -41,7 +41,9 @@ describe('the game log', () => {
       { turn: 3, player: opp, msg: "Foot Soldiers has Stealth: this attack can't be defended." },
       { turn: 3, player: null, msg: 'Rustic Village is struck for 2.' }, // no player: the turn's owner
     ]
+    localStorage.setItem('sorcery-log-place', 'side') // the log kept in the side column
     const h = new GameHarness(g).mount(); active = h
+    localStorage.removeItem('sorcery-log-place')
     const halves = [...h.container.querySelectorAll('.sidebar [data-log-half]')] as HTMLElement[]
     expect(halves.map((x) => x.querySelector('.loghalf-title')!.textContent), 'the opponent on top, you below').toEqual(['Computer', 'You'])
     const [theirs, mine] = halves

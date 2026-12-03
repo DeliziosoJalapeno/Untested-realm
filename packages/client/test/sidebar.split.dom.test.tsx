@@ -9,7 +9,8 @@ import { youGrammar } from '../src/components/Game'
 import '../../../packages/shared/src/cards/scripts/index'
 
 let active: GameHarness | null = null
-beforeEach(() => localStorage.removeItem('sorcery-preview-split'))
+beforeEach(() => { localStorage.removeItem('sorcery-preview-split'); localStorage.setItem('sorcery-log-place', 'side') }) // the log kept in the side column
+afterEach(() => localStorage.removeItem('sorcery-log-place'))
 afterEach(() => { active?.unmount(); active = null })
 
 // jsdom's PointerEvent has no coordinates: a MouseEvent of the same type carries clientY

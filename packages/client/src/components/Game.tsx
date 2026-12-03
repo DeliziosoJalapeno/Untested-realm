@@ -475,6 +475,20 @@ function GameInner({
   const [confirmKeep, setConfirmKeep] = useState(false) // keeping the opening hand asks first (mulligan doesn't)
   const [addTimeOpen, setAddTimeOpen] = useState(false) // gift-time-to-opponent chooser (click their clock)
   const [logsOpen, setLogsOpen] = useState(false) // mobile: the log is a toggleable overlay panel
+  // desktop: where the game log lives. 'panel' (the default): the side column is all card preview, with the
+  // newest log lines in a strip under it, and the whole log opens large over the board (📜 or L). 'side': the
+  // log shares the side column with the card (the divider sets the share). The choice is remembered.
+  const [logPlace, setLogPlaceState] = useState<'panel' | 'side'>(() => {
+    try { return localStorage.getItem(LOG_PLACE_KEY) === 'side' ? 'side' : 'panel' } catch { return 'panel' }
+  })
+  const setLogPlace = (v: 'panel' | 'side') => { setLogPlaceState(v); try { localStorage.setItem(LOG_PLACE_KEY, v) } catch { /* private mode */ } }
+  const [logBig, setLogBig] = useState(false) // desktop: the large log over the board is open
+  const [logBigRight, setLogBigRight] = useState(0) // its right edge: clear of the side column, so hovering a name still shows the card
+  const openLogBig = () => {
+    const side = gameRef.current?.querySelector('.sidebar') as HTMLElement | null
+    setLogBigRight(side ? side.offsetWidth : 0)
+    setLogBig(true)
+  }
   const zoneDrag = useDraggable() // the cemetery/banished/collection card viewer is draggable off the board
   const [subView, setSubView] = useState(false)
   const [showJudge, setShowJudge] = useState(false)
@@ -1653,8 +1667,8 @@ function GameInner({
     onEditor: () => void; onUndo: () => void; onHelp: () => void; onFaq: () => void
     onSubtype: () => void; onCycle: (dir: 1 | -1) => void; stOn: boolean
     onZoom: (dir: 1 | -1) => void; onZoomReset: () => void; onPan: (dx: number, dy: number) => void; zoom: number
-    onSkipPrompt: () => void
-  }>({ me, revealLen: 0, bigLen: 0, onEditor: editorHotkey, onUndo: undoHotkey, onHelp: () => {}, onFaq: () => {}, onSubtype: () => {}, onCycle: () => {}, stOn: false, onZoom: () => {}, onZoomReset: () => {}, onPan: () => {}, zoom: 1, onSkipPrompt: () => {} })
+    onSkipPrompt: () => void; onOpenLog: () => void
+  }>({ me, revealLen: 0, bigLen: 0, onEditor: editorHotkey, onUndo: undoHotkey, onHelp: () => {}, onFaq: () => {}, onSubtype: () => {}, onCycle: () => {}, stOn: false, onZoom: () => {}, onZoomReset: () => {}, onPan: () => {}, zoom: 1, onSkipPrompt: () => {}, onOpenLog: () => {} })
   hotkeys.current = {
     botControl, me, revealLen: revealPops.length, bigLen: bigPops.length,
     onEditor: editorHotkey, onUndo: undoHotkey, onHelp: () => setShowSymbols((v) => !v),
@@ -1663,6 +1677,7 @@ function GameInner({
     // Esc declines an optional prompt (e.g. Lord of the Void's "may banish"); the engine cont treats a
     // null answer as "skip". Only fires when the pending prompt is mine AND flagged optional.
     onSkipPrompt: () => { if (prompt && promptIsMine && prompt.data?.optional) session.send({ t: 'prompt', promptId: prompt.id, choice: null }) },
+    onOpenLog: openLogBig,
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1715,13 +1730,14 @@ function GameInner({
         case 'q': h.onHelp(); break // toggle the GUI symbol legend
         case 'f': h.onFaq(); break // toggle the FAQ view
         case 'z': h.onSubtype(); break // toggle the Subtype view
-        case 'escape': // close the menu / shortcuts first; otherwise decline an optional prompt (Lord of the Void "may banish")
-          if (document.querySelector('.gamemenu, .shortcuts-sheet')) { setMenuOpen(false); setShortcutsOpen(false); break }
+        case 'escape': // close the menu / shortcuts / large log first; otherwise decline an optional prompt (Lord of the Void "may banish")
+          if (document.querySelector('.gamemenu, .shortcuts-sheet, [data-log-drawer]')) { setMenuOpen(false); setShortcutsOpen(false); setLogBig(false); break }
           h.onSkipPrompt(); break
         case 'backspace': h.onUndo(); break // undo (or request an undo online)
         case '?': setShortcutsOpen((v) => !v); break // the keyboard-shortcuts sheet
         case 'm': setMenuOpen((v) => !v); break // the ☰ Menu
         case 'v': if (!mobile) toggleFullscreen(); break // full screen
+        case 'l': if (!mobile) { if (document.querySelector('[data-log-drawer]')) setLogBig(false); else h.onOpenLog() } break // the large game log
         case 'enter': { // confirm: click the current on-screen confirm button, if enabled
           const root = gameRef.current
           if (!root) return
@@ -4927,7 +4943,7 @@ function GameInner({
       </div>
 
       {/* right side: log + preview */}
-      <aside className="sidebar" style={{ '--preview-h': `${previewPct}%` } as React.CSSProperties}>
+      <aside className={`sidebar${!mobile && logPlace === 'panel' ? ' log-panel' : ''}`} style={{ '--preview-h': `${previewPct}%` } as React.CSSProperties}>
         <div className="preview" data-preview>
           {faqView
             ? <FaqPanel name={hover} />
@@ -4939,13 +4955,33 @@ function GameInner({
                 ? <CastPanel info={castInfo} onClose={() => setCastInfo(null)} />
                 : oppPlay && <CardHover name={oppPlay} />}
         </div>
-        <div className="side-split" data-side-split role="separator" aria-orientation="horizontal" aria-label="Drag to share the sidebar between the card and the log (double-click resets)"
+        {(mobile || logPlace === 'side') && <div className="side-split" data-side-split role="separator" aria-orientation="horizontal" aria-label="Drag to share the sidebar between the card and the log (double-click resets)"
           title="Drag to give the card or the log more room · double-click to reset"
           onPointerDown={startSplitDrag}
-          onDoubleClick={() => { setPreviewPct(PREVIEW_SPLIT_DEFAULT); try { localStorage.removeItem(PREVIEW_SPLIT_KEY) } catch { /* private mode */ } }} />
+          onDoubleClick={() => { setPreviewPct(PREVIEW_SPLIT_DEFAULT); try { localStorage.removeItem(PREVIEW_SPLIT_KEY) } catch { /* private mode */ } }} />}
         {session.matchup && <MatchupPanel mine={session.matchup.decks[0]} theirs={session.matchup.decks[1]} compact={mobile} />}
-        <GameLog log={view.log} tail={40} onPick={setHover} me={isSpectator ? null : me} names={view.players.map((p) => p.name)} head={logHead} />
+        {!mobile && logPlace === 'panel'
+          ? <LogStrip log={view.log} me={isSpectator ? null : me} onPick={setHover} onOpen={openLogBig} />
+          : <GameLog log={view.log} tail={40} onPick={setHover} me={isSpectator ? null : me} names={view.players.map((p) => p.name)}
+              head={<>{logHead}{!mobile && <button type="button" className="loghead-btn" data-log-open title="Open the whole log, large (L)" onClick={openLogBig}>⤢ Larger</button>}</>} />}
       </aside>
+
+      {/* DESKTOP: the whole game log, large, over the board (📜 / L; Esc or L closes). It stops at the side
+          column, so hovering a card name in it still shows the card there. */}
+      {!mobile && logBig && (
+        <>
+          <div className="logdrawer-dim" style={{ right: logBigRight }} onPointerDown={() => setLogBig(false)} aria-hidden="true" />
+          <section className="logdrawer" data-log-drawer role="dialog" aria-label="Game log" style={{ right: logBigRight + 14 }}>
+            <GameLog wide log={view.log} tail={Infinity} onPick={setHover} me={isSpectator ? null : me} names={view.players.map((p) => p.name)}
+              head={<>
+                {logHead}
+                <button type="button" className="loghead-btn" data-log-place title={logPlace === 'panel' ? 'Show the log in the side column, under the card' : 'Take the log out of the side column: the card gets the whole column, and the log opens here'}
+                  onClick={() => setLogPlace(logPlace === 'panel' ? 'side' : 'panel')}>{logPlace === 'panel' ? '📌 Keep in side column' : '🃏 Big card, log here'}</button>
+                <button type="button" className="loghead-btn" data-log-close title="Close (L or Esc)" onClick={() => setLogBig(false)}>✕ Close</button>
+              </>} />
+          </section>
+        </>
+      )}
 
       {/* mulligan */}
       {view.phase === 'mulligan' && !isSpectator && !myPlayer.keptHand && (
@@ -5909,7 +5945,7 @@ const SHORTCUTS: [string, string][] = [
   ['Esc', 'Decline an optional choice, or close the menu'], ['D', "Step through the computer's turn"],
   ['A', 'Your collection'], ['C', 'Your cemetery'], ['X', "Opponent's cemetery"],
   ['S', 'Subsurface view'], ['Q', 'What the symbols mean'], ['F', 'FAQ rulings view'], ['Z', 'Subtype view (←/→ to cycle)'],
-  ['E', 'Editor'], ['M', 'Menu'], ['V', 'Full screen'], ['?', 'This list'], ['+ / −', 'Zoom the board'], ['0', 'Reset zoom'], ['↑ ↓ ← →', 'Pan a zoomed board'],
+  ['E', 'Editor'], ['M', 'Menu'], ['V', 'Full screen'], ['L', 'The game log, large'], ['?', 'This list'], ['+ / −', 'Zoom the board'], ['0', 'Reset zoom'], ['↑ ↓ ← →', 'Pan a zoomed board'],
 ]
 function ShortcutsSheet({ onClose }: { onClose: () => void }) {
   return (
@@ -5952,6 +5988,7 @@ export function youGrammar(msg: string): string {
 
 /** desktop sidebar: the card preview's share of its height (%), the log takes the rest */
 const PREVIEW_SPLIT_KEY = 'sorcery-preview-split'
+const LOG_PLACE_KEY = 'sorcery-log-place'
 const PREVIEW_SPLIT_DEFAULT = 45
 const PREVIEW_SPLIT_MIN = 25
 const PREVIEW_SPLIT_MAX = 75
@@ -5964,9 +6001,11 @@ const PREVIEW_SPLIT_MAX = 75
  * are quiet, and "You draws … their spellbook" reads "You draw … your spellbook". The search box filters
  * both halves. `head` holds the controls beside the title (board marks, the computer's pace).
  */
-function GameLog({ log, tail, onPick, me = null, names = [], head }: {
+function GameLog({ log, tail, onPick, me = null, names = [], head, wide = false }: {
   log: { turn: number; msg: string; player?: PlayerId | null }[]; tail: number; onPick: (name: string) => void
   me?: PlayerId | null; names?: string[]; head?: React.ReactNode
+  /** the large log over the board: the two halves side by side, every line */
+  wide?: boolean
 }) {
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
@@ -5993,7 +6032,7 @@ function GameLog({ log, tail, onPick, me = null, names = [], head }: {
   const filter = (items: LogItem[]) => (needle ? items.filter((it) => !it.divider && relabelCoords(it.msg).toLowerCase().includes(needle)) : items.slice(-tail))
   const label = (seat: PlayerId) => (me !== null && seat === me ? 'You' : names[seat] ?? `Player ${seat + 1}`)
   return (
-    <div className="logwrap">
+    <div className={`logwrap${wide ? ' wide' : ''}`}>
       <div className="loghead">
         <b className="logtitle">Game log</b>
         {head}
@@ -6057,6 +6096,38 @@ function LogHalf({ title, side, items, onPick, searching, seat }: { title: strin
         })}
       </div>
     </section>
+  )
+}
+
+/** Under the card (when the log isn't in the side column): the newest few lines of the game, and the
+ *  button that opens the whole log large. */
+function LogStrip({ log, me, onPick, onOpen, lines = 3 }: {
+  log: { turn: number; msg: string; player?: PlayerId | null }[]; me: PlayerId | null
+  onPick: (name: string) => void; onOpen: () => void; lines?: number
+}) {
+  const recent = log.map((e, key) => ({ ...e, key })).filter((e) => !/^— Turn \d+/.test(e.msg) && logKind(e.msg) !== 'quiet').slice(-lines)
+  const turn = log.length ? log[log.length - 1].turn : 0
+  return (
+    <div className="logstrip" data-log-strip>
+      <div className="logstrip-head">
+        <b className="logtitle">Game log</b>
+        {turn > 0 && <span className="logstrip-turn">Turn {turn}</span>}
+        <button type="button" className="loghead-btn logstrip-open" data-log-open title="Open the whole game log, large (L)" onClick={onOpen}>📜 Open log <kbd>L</kbd></button>
+      </div>
+      <div className="logstrip-lines">
+        {recent.length === 0 && <div className="logempty">Nothing yet.</div>}
+        {recent.map((e) => {
+          const kind = logKind(e.msg)
+          const side = me === null || e.player == null ? '' : e.player === me ? ' s-mine' : ' s-theirs'
+          return (
+            <div key={e.key} className={`logline k-${kind}${side}`} data-log-kind={kind}>
+              <span className="logicon" aria-hidden="true">{LOG_ICON[kind]}</span>
+              <span className="logtext"><LogLine msg={youGrammar(e.msg)} onPick={onPick} /></span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
