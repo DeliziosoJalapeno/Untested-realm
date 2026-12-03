@@ -6,7 +6,7 @@ import { pickUpUnits, dropUnits, syncCarried, detachFromCarrier } from './carryi
 import type { GameState, PlayerId, Region, Step, UnitState, AttackTarget } from './types'
 import { pushLog, pushPrompt, registerCont, resumeWhenSettled, dealDamageToUnit, dealDamage, checkStateBased, opponent, makeCtx, emitUnitMoved, gainLife, tapUnit, untapUnit, emitEvent, emitEventWithFallen, beginDamageEvent, endDamageEvent, deathPending, drawCards, askDrawCard, recordAreaReveal, markRevealShoots, beginAreaReveal, sealAbilityReveal, beginBattleCapture, finishBattleCapture, avatarTrappedAt, isMagicProtected, isDyingUnit, killUnit } from './effects'
 import { abilitiesOff, effAttack, effDefence, effKeywords, isDisabled, canTap, projectileCanHit, attackBlockedAt, attackForbidden, interceptBlockedAt, siteSilenced as siteSilencedC, artScript, regionPresentAt, carriedInside, isBlanked, isCarriableArtifact } from './statics'
-import { findPath, isFreeStep, isLegalStep, maxSteps, reachableLocations, reachableWithPaths, resolveMovement, type Walk } from './movement'
+import { findPath, isFreeStep, isLegalStep, maxSteps, reachableLocations, reachableWithPaths, resolveMovement, siteEntryAllowed, type Walk } from './movement'
 import { unitsAt, occupies, occupiedSquares, sharedLocation, inBounds, edgesConnected, realmIsFlat, GRID_W, GRID_H, squareLabel } from './grid'
 
 // ---------- entry: the Move and Attack basic ability ----------
@@ -579,6 +579,9 @@ function openDefendWindow(state: GameState, attacker: UnitState, target: { unitI
         const c = state.units[u.carriedBy]
         if (!c || !canTap(state, c) || isDisabled(state, c)) return false
         if (occupies(c, loc.x, loc.y, loc.region)) return true // carrier already at the fight
+        // being carried in is forced entry: cargo barred from the fight's site (a 3-power rider on a mount
+        // heading into Gnome Hollows) would be dropped on the way, so it isn't offered at all
+        if (!occupies(u, loc.x, loc.y, loc.region) && !siteEntryAllowed(state, u, { x: u.x, y: u.y, region: u.region }, loc, true)) return false
         if (getScript(c.name)?.cantDefend && !c.silenced) return false
         return reaches(c)
       }
