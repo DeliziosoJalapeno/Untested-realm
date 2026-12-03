@@ -1147,6 +1147,7 @@ function runFightPass(state: GameState, ctx: FightCtx): void {
     const doubles = myFlags.filter((f: any) => f.type === 'double').length
     // lifelink STACKS: each Gift of the Raven flag AND a passive strikeLifelink is its own source
     const lifelinkSources = myFlags.filter((f: any) => f.type === 'lifelink').length + ((getScript(striker.name)?.strikeLifelink && !striker.silenced) ? 1 : 0)
+    let lifelinkTotal = 0 // one strike is one heal: split damage heals once for the total (River of Blood halves it once)
     for (const [targetId, dmg] of Object.entries(split)) {
       const target = state.units[targetId]
       if (!target) continue
@@ -1168,10 +1169,9 @@ function runFightPass(state: GameState, ctx: FightCtx): void {
         const hook = art ? artScript(state, art)?.bearerOnStrike : undefined // silenced weapon doesn't fire
         if (art && hook) hook(makeCtx(state, art.id, striker.controller, []), art.id, target)
       }
-      if (dealt > 0 && lifelinkSources > 0) {
-        gainLife(state, striker.controller, dealt * lifelinkSources) // N sources → N× the heal
-      }
+      if (dealt > 0 && lifelinkSources > 0) lifelinkTotal += dealt * lifelinkSources // N sources → N× the heal
     }
+    if (lifelinkTotal > 0) gainLife(state, striker.controller, lifelinkTotal)
     breakLances(state, striker)
     // striking (even at 0 power) "interacts with the realm" → this unit can't Drop this
     // turn. Marking every striker also covers an INTERCEPTED mover (it struck the

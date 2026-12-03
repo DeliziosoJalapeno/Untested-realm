@@ -47,6 +47,8 @@ const CEMETERY_CARDS = new Set(['Second Wind', 'The Hexham Haunts'])
 function cemeteryButton(root: HTMLElement): HTMLButtonElement | null {
   const bar = root.querySelector('.playerbar.me')
   if (!bar) return null
+  const pile = bar.querySelector('[data-cempile]') as HTMLButtonElement | null // the cemetery is a card pile now
+  if (pile) return pile
   for (const b of bar.querySelectorAll('button')) if ((b.textContent ?? '').includes('⚰')) return b as HTMLButtonElement
   return null
 }

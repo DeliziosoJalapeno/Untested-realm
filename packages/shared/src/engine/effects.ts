@@ -2013,21 +2013,31 @@ export function strikeAllSimultaneous(state: GameState, strikerId: string, targe
 
 /** healing multipliers stack per source, floored at each step: one River of
  *  Blood (×0.5) halves, two quarter, and a ×0 source shuts healing off entirely */
-export function applyHealingModifier(state: GameState, n: number): number {
-  const apply = (mult: number | undefined) => {
-    if (mult !== undefined) n = Math.floor(n * mult)
+export function applyHealingModifier(state: GameState, n: number, sources?: string[]): number {
+  const apply = (mult: number | undefined, name: string) => {
+    if (mult !== undefined) { n = Math.floor(n * mult); sources?.push(name) }
   }
   for (const s of Object.values(state.sites)) {
     const mult = getScript(s.name)?.healingMultiplier
-    if (mult !== undefined && !s.isRubble && s.controller !== null && !siteSilenced(state, s)) apply(mult)
+    if (mult !== undefined && !s.isRubble && s.controller !== null && !siteSilenced(state, s)) apply(mult, s.name)
   }
   for (const u of Object.values(state.units)) {
     const mult = getScript(u.name)?.healingMultiplier
-    if (mult !== undefined && !abilitiesOff(state, u)) apply(mult)
+    if (mult !== undefined && !abilitiesOff(state, u)) apply(mult, u.name)
   }
-  for (const a of Object.values(state.artifacts)) apply(artScript(state, a)?.healingMultiplier) // silenced → no heal mult
-  for (const r of Object.values(state.auras)) apply(getScript(r.name)?.healingMultiplier)
+  for (const a of Object.values(state.artifacts)) apply(artScript(state, a)?.healingMultiplier, a.name) // silenced → no heal mult
+  for (const r of Object.values(state.auras)) apply(getScript(r.name)?.healingMultiplier, r.name)
   return n
+}
+
+/** "River of Blood halves your healing: 2 → 0." — said whenever a modifier changed a heal, above all when
+ *  it ate it whole (a lifelink strike that healed nothing otherwise looked like a broken card). */
+function healingModifiedNote(state: GameState, player: PlayerId, before: number, after: number, sources: string[]): void {
+  if (after === before || !sources.length) return
+  const counts = new Map<string, number>()
+  for (const s of sources) counts.set(s, (counts.get(s) ?? 0) + 1)
+  const who = [...counts].map(([name, k]) => (k > 1 ? `${k}× ${name}` : name)).join(' and ')
+  pushLog(state, player, `${who} ${after < before ? 'reduce' : 'change'}${sources.length === 1 ? 's' : ''} the healing: ${before} → ${after}.`)
 }
 
 /** Sphere of Animosity & kin: is the square (x,y) inside an aura that traps avatars? A trapped
@@ -2062,7 +2072,10 @@ export function gainLife(state: GameState, player: PlayerId, n: number): void {
     pushLog(state, player, `${avatar.name} cannot heal inside the Sphere of Animosity.`)
     return
   }
-  n = applyHealingModifier(state, n)
+  const sources: string[] = []
+  const asked = n
+  n = applyHealingModifier(state, n, sources)
+  if (!avatar.deathsDoor && asked > 0) healingModifiedNote(state, player, asked, n, sources)
   if (avatar.deathsDoor || n <= 0) return
   // maximum life can be overridden by effects (e.g. Deathwish halves it)
   const max = avatar.counters?.maxLife ?? getCard(avatar.name).life ?? 20

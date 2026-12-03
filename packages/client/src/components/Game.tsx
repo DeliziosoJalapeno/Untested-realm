@@ -5547,19 +5547,31 @@ function GameInner({
             <div className="mullhand">
               {ids.map((id) => {
                 const name = view.cards[id]?.name ?? '?'
-                const castable =
-                  zoneView.zone === 'cemetery' && zoneView.pid === me && myTurn &&
-                  !!getScript(name)?.castFromCemetery && legalCasters(id).length > 0
+                // "may be cast from the cemetery" (The Hexham Haunts, Ghostfire…): on your turn the Cast button is
+                // always there; when nothing can cast it right now it is disabled and says why (mana, threshold…),
+                // rather than vanishing, which read as "this can't be cast from the cemetery at all"
+                const cemCastCard = zoneView.zone === 'cemetery' && zoneView.pid === me && myTurn && !!getScript(name)?.castFromCemetery
+                const castable = cemCastCard && legalCasters(id).length > 0
+                const castWhyNot = cemCastCard && !castable
+                  ? (() => { try { return (canCast(st, me, id, avatar.id) as { reason?: string }).reason ?? 'Nothing can cast it right now.' } catch { return 'Nothing can cast it right now.' } })()
+                  : null
+                const castIt = () => { setZoneView(null); clickHandCard(id) }
                 const acts = actsByCard.get(id) ?? []
                 // a slimy-green glow marks a card with any "from the cemetery" effect
                 const glow = acts.length > 0
                 return (
                   <div key={id} className="handcard" data-cem-glow={glow ? '1' : undefined}
                     style={glow ? { boxShadow: '0 0 12px 3px #9acd32, inset 0 0 6px #6b8e23', borderRadius: 6 } : undefined}
-                    onMouseEnter={() => showHover(name)}>
+                    onMouseEnter={() => showHover(name)} onClick={castable ? castIt : undefined}>
                     <CardImg name={name} className="handimg" />
                     {castable && (
-                      <button data-cast-cemetery={id} onClick={() => { setZoneView(null); clickHandCard(id) }}>⚰ Cast</button>
+                      <button data-cast-cemetery={id} onClick={(e) => { e.stopPropagation(); castIt() }}>⚰ Cast</button>
+                    )}
+                    {castWhyNot && (
+                      <>
+                        <button data-cast-cemetery-blocked={id} disabled title={castWhyNot}>⚰ Cast</button>
+                        <div className="cem-cast-why" data-cast-why={id}>{castWhyNot}</div>
+                      </>
                     )}
                     {myTurn && acts.map((a: any) => {
                       const ok = (() => { try { return canActivate(st, me, avatar.id, a.key) === null } catch { return false } })()
