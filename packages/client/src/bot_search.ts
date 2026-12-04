@@ -56,6 +56,7 @@ import {
   deckPlanFor,
   planMulligan,
   planFirstSite,
+  planWallActive,
 } from '@sorcery/shared'
 import { botAction, botNeedsToAct, forceAtlasDraw, botActionKey } from './bot'
 
@@ -958,7 +959,8 @@ function playSiteInFront(state: GameState, me: PlayerId): Action | null {
   // a deck plan's anchor (Aerator: Perilous Bridge) goes in front first; else a defensive site (Bottomless
   // Pit, Old Mortimer's Den, …): that square screens the Avatar
   const plan = deckPlanFor(state, me)
-  const guard = (id: string) => (plan && state.cards[id].name === plan.anchor ? 10 : 0) + hostileSiteWeight(state.cards[id].name)
+  const anchor = plan && planWallActive(plan, state, me) ? plan.anchor : null // no wall in some matchups (Pathfinder)
+  const guard = (id: string) => (state.cards[id].name === anchor ? 10 : 0) + hostileSiteWeight(state.cards[id].name)
   const byGuard = [...state.players[me].hand].sort((a, b) => guard(b) - guard(a))
   for (const cardId of byGuard) {
     const def = getCard(state.cards[cardId].name)

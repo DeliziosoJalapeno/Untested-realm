@@ -5,6 +5,7 @@
 import type { GameState, PlayerId } from '../engine/types'
 import { getCard } from '../cards/db'
 import { GRID_H } from '../engine/grid'
+import { getScript } from '../cards/scripts/registry'
 
 export interface DeckPlan {
   name: string
@@ -19,6 +20,26 @@ export interface DeckPlan {
   anchor: string
   /** sites that make the wall on the front row's middle three squares */
   wall: string[]
+  /** matchups that change the plan (the first one whose `when` holds applies) */
+  matchups?: PlanMatchup[]
+}
+
+/** how a plan changes against a particular kind of opponent */
+export interface PlanMatchup {
+  name: string
+  /** does it apply? (looks only at what `me` can see: the opposing Avatar is public) */
+  when: (state: GameState, me: PlayerId) => boolean
+  /** build the plan's wall (anchor in front, wall eval term) in this matchup? */
+  wall: boolean
+  /** this matchup's mulligan, replacing the plan's */
+  mulliganScore?: (name: string, handNames: string[]) => number
+  mulliganKeep?: number
+}
+
+/** the opposing Avatar develops by blazing (Pathfinder) and so walks the board */
+export const foeIsPathfinder = (state: GameState, me: PlayerId): boolean => {
+  const foeAv = state.units[state.players[me === 0 ? 1 : 0].avatarUnitId]
+  return !!foeAv && getScript(foeAv.name)?.noStandardSiteAction === true
 }
 
 const owns = (state: GameState, me: PlayerId, name: string): boolean => {
@@ -45,6 +66,17 @@ const AIR_WALL_PITCH = new Set([
 ])
 const AIR_WALL_UTILITY = ['Open Mausoleum', 'Updraft Ridge', 'Gothic Tower', 'Darkest Dungeon', 'Dark Tower']
 
+// Against Fire Pathfinder (the user's three games, Dec 2026, one won): charging minions (War Horse, Saracen
+// Raiders, Redmane Hyena) hit sites for life faster than a wall goes up, and Saracen Raiders is cast onto
+// your own sites, so no wall: sites to the side and behind, removal kept for the chargers, and Sissi /
+// Phase Assassin at the Pathfinder, who walks into range. The user sent back the defensive sites, Whirling
+// Blades, and once Chaos Twister and Darkest Dungeon; kept The Black Plague, Free City and Lightning Bolt;
+// and in the game they won kept their hand.
+const VS_PATHFINDER_PITCH: Record<string, number> = {
+  'Whirling Blades': 1, 'Bottomless Pit': 1, "Old Mortimer's Den": 1, 'Wuthering Heights': 1,
+  'Darkest Dungeon': 2, 'Chaos Twister': 2,
+}
+
 export const AIR_WALL_INTERROGATOR: DeckPlan = {
   name: 'Air wall Interrogator',
   matches: (state, me) => {
@@ -69,6 +101,13 @@ export const AIR_WALL_INTERROGATOR: DeckPlan = {
   firstSites: AIR_WALL_UTILITY,
   anchor: 'Perilous Bridge',
   wall: ['Perilous Bridge', 'Bottomless Pit', 'The Void', 'Open Mausoleum', 'Wuthering Heights'],
+  matchups: [{
+    name: 'vs Pathfinder',
+    when: foeIsPathfinder,
+    wall: false,
+    mulliganScore: (name) => VS_PATHFINDER_PITCH[name] ?? 5,
+    mulliganKeep: 3,
+  }],
 }
 
 export const DECK_PLANS: DeckPlan[] = [AIR_WALL_INTERROGATOR]
@@ -79,13 +118,26 @@ export function deckPlanFor(state: GameState, me: PlayerId): DeckPlan | null {
   return null
 }
 
+/** the matchup of `plan` that applies in this game, or null */
+export function planMatchup(plan: DeckPlan, state: GameState, me: PlayerId): PlanMatchup | null {
+  return plan.matchups?.find((m) => m.when(state, me)) ?? null
+}
+
+/** does the plan build its wall in this game? (not in a matchup that switches it off) */
+export function planWallActive(plan: DeckPlan, state: GameState, me: PlayerId): boolean {
+  return planMatchup(plan, state, me)?.wall ?? true
+}
+
 /** the plan's mulligan: the (up to three) lowest-scoring cards below the keep line */
 export function planMulligan(plan: DeckPlan, state: GameState, me: PlayerId): string[] {
   const hand = state.players[me].hand
   const names = hand.map((id) => state.cards[id].name)
+  const m = planMatchup(plan, state, me)
+  const score = m?.mulliganScore ?? plan.mulliganScore
+  const keep = m?.mulliganKeep ?? plan.mulliganKeep
   return hand
-    .map((id) => ({ id, s: plan.mulliganScore(state.cards[id].name, names) }))
-    .filter((c) => c.s < plan.mulliganKeep)
+    .map((id) => ({ id, s: score(state.cards[id].name, names) }))
+    .filter((c) => c.s < keep)
     .sort((a, b) => a.s - b.s)
     .slice(0, 3)
     .map((c) => c.id)
@@ -100,6 +152,7 @@ export function planFirstSite(plan: DeckPlan, state: GameState, ids: string[]): 
 /** how well `me`'s sites follow the plan's wall: the anchor directly in front of the Avatar counts most,
  *  each other wall site on the front row's middle three squares counts one */
 export function planWallScore(plan: DeckPlan, state: GameState, me: PlayerId): number {
+  if (!planWallActive(plan, state, me)) return 0
   const av = state.units[state.players[me].avatarUnitId]
   const frontY = me === 0 ? 1 : GRID_H - 2
   let v = 0
