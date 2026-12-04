@@ -61,6 +61,9 @@ import {
   type TargetPick,
   type TargetRef,
   type AbilityDef,
+  abilitiesOff,
+  edgesConnected,
+  realmIsFlat,
 } from '@sorcery/shared'
 
 export function botNeedsToAct(state: GameState, me: PlayerId): boolean {
@@ -1170,12 +1173,7 @@ function subsurfaceAttackPath(state: GameState, me: PlayerId, name: string, spot
     if (kw.ranged) {
       const shooter = atLoc(probe, loc)
       for (const dir of ['n', 's', 'e', 'w'] as const) {
-        const dx = dir === 'e' ? 1 : dir === 'w' ? -1 : 0
-        const dy = dir === 'n' ? 1 : dir === 's' ? -1 : 0
-        for (let step = 1; step <= (kw.ranged ?? 1); step++) {
-          const x = shooter.x + dx * step
-          const y = shooter.y + dy * step
-          if (x < 0 || x > 4 || y < 0 || y > 3) break
+        for (const { x, y } of shotSquares(state, shooter, dir, kw.ranged ?? 1)) {
           const here = unitsAt(state, x, y, spot.region as any).filter((t) => !t.stealth)
           if (here.length) { if (here.some((t) => t.controller !== me)) return true; break }
         }
@@ -1763,12 +1761,7 @@ function unitTurn(state: GameState, me: PlayerId, u: UnitState, enemyAvatar: Uni
     let bestDir: 'n' | 's' | 'e' | 'w' | null = null
     let bestScore = 0
     for (const dir of ['n', 's', 'e', 'w'] as const) {
-      const dx = dir === 'e' ? 1 : dir === 'w' ? -1 : 0
-      const dy = dir === 'n' ? 1 : dir === 's' ? -1 : 0
-      for (let step = 1; step <= (kw.ranged ?? 1); step++) {
-        const x = u.x + dx * step
-        const y = u.y + dy * step
-        if (x < 0 || x > 4 || y < 0 || y > 3) break
+      for (const { x, y } of shotSquares(state, u, dir, kw.ranged ?? 1)) {
         const here = unitsAt(state, x, y, u.region).filter((t) => !t.stealth)
         if (here.length) {
           const enemy = here.find((t) => t.controller !== me)
@@ -1945,6 +1938,32 @@ function avatarDanger(state: GameState, me: PlayerId, sq: { x: number; y: number
 }
 
 /** does a ranged unit already have a clean line onto the enemy avatar? */
+/** The squares a Ranged shot from (fromX, fromY) flies through, nearest first, as the engine flies it
+ *  (combat.ts, Ranged): it stops at the board edge, unless the realm's edges are connected (Magellan Globe)
+ *  or the shooter "may shoot across the top and bottom edges" (Sissi Marksmen), when it wraps around. */
+function shotSquares(state: GameState, u: UnitState, dir: 'n' | 's' | 'e' | 'w', range: number, fromX = u.x, fromY = u.y): { x: number; y: number }[] {
+  const dx = dir === 'e' ? 1 : dir === 'w' ? -1 : 0
+  const dy = dir === 'n' ? 1 : dir === 's' ? -1 : 0
+  const wrapAll = edgesConnected(state)
+  const wrapTopBottom = !!getScript(u.name)?.rangedWrapsTopBottom && !abilitiesOff(state, u) && !realmIsFlat(state)
+  const out: { x: number; y: number }[] = []
+  const seen = new Set<string>([`${fromX},${fromY}`])
+  let x = fromX
+  let y = fromY
+  for (let step = 1; step <= range; step++) {
+    x += dx; y += dy
+    if (x < 0 || x > 4 || y < 0 || y > 3) {
+      if (!wrapAll && !(wrapTopBottom && x >= 0 && x <= 4)) break
+      x = ((x % 5) + 5) % 5
+      y = ((y % 4) + 4) % 4
+    }
+    if (seen.has(`${x},${y}`)) break
+    seen.add(`${x},${y}`)
+    out.push({ x, y })
+  }
+  return out
+}
+
 function lineHitsEnemyAvatar(state: GameState, me: PlayerId, u: UnitState, range: number): boolean {
   return avatarShotDir(state, me, u, range) !== null
 }
@@ -1952,12 +1971,7 @@ function lineHitsEnemyAvatar(state: GameState, me: PlayerId, u: UnitState, range
 function avatarShotDir(state: GameState, me: PlayerId, u: UnitState, range: number): 'n' | 's' | 'e' | 'w' | null {
   const enemyAvatar = avatarOf(state, enemyOf(me))
   for (const dir of ['n', 's', 'e', 'w'] as const) {
-    const dx = dir === 'e' ? 1 : dir === 'w' ? -1 : 0
-    const dy = dir === 'n' ? 1 : dir === 's' ? -1 : 0
-    for (let step = 1; step <= range; step++) {
-      const x = u.x + dx * step
-      const y = u.y + dy * step
-      if (x < 0 || x > 4 || y < 0 || y > 3) break
+    for (const { x, y } of shotSquares(state, u, dir, range)) {
       const here = unitsAt(state, x, y, u.region).filter((t) => !t.stealth)
       if (here.length) {
         // first unit in the line must be the enemy avatar
