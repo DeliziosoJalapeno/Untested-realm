@@ -1935,6 +1935,7 @@ export const featuredDecks: DeckList[] = [
   // back row, so she triggers Interrogator from home without taking a strike back. The White Death replaces the
   // spellbook Grapple Shot (one stays in the collection): its first, stealthed shot is Lethal from three squares, the
   // answer to the Water 4/4s and 5/5s (Lugbog Cat, Bruin, Questing Beast, Failed Mutation) that beat the original.
+  // One Hounds of Ondaros is cut to bring the spellbook from the original's 61 to 60.
   {
     "name": "Aerator Sissi",
     "avatar": "Interrogator",
@@ -1971,7 +1972,7 @@ export const featuredDecks: DeckList[] = [
       "The Faerie Queene": 1,
       "Witherwing Hero": 1,
       "Daperyll Vampire": 2,
-      "Hounds of Ondaros": 2,
+      "Hounds of Ondaros": 1,
       "Legion of Gall": 1,
       "Whirling Blades": 2,
       "Grandmaster Wizard": 1,
