@@ -56,7 +56,7 @@ describe('Air wall Interrogator plan', () => {
     expect(planWallScore(AIR_WALL_INTERROGATOR, back, 0)).toBe(0)
   })
 
-  describe('against a Pathfinder (the user\'s three Fire Pathfinder games)', () => {
+  describe('against a Pathfinder (the user\'s five Fire Pathfinder games)', () => {
     it('mulligans those hands the way the user did', () => {
       expect(sentBack(['Darkest Dungeon', 'Bottomless Pit', 'Free City', 'Toolbox', 'Whirling Blades', 'The Black Plague'], pathfinder))
         .toEqual(['Bottomless Pit', 'Darkest Dungeon', 'Whirling Blades'])
@@ -64,6 +64,11 @@ describe('Air wall Interrogator plan', () => {
         .toEqual(['Chaos Twister', 'Whirling Blades', 'Wuthering Heights'])
       expect(sentBack(['Mountain Peaks', 'Updraft Ridge', 'Gothic Tower', 'Lightning Bolt', 'Vampire Bats', 'Phase Assassin'], pathfinder))
         .toEqual([]) // the hand they kept, and won with
+      expect(sentBack(['The Manor at Daperyll Hill', 'Dark Tower', 'Open Mausoleum', 'Blink', 'Toolbox', 'Torshammar Trinket'], pathfinder))
+        .toEqual(['Blink', 'Open Mausoleum', 'Toolbox'])
+      // the one miss of five: the user kept Whirling Blades here, having sent it back the other two times
+      expect(sentBack(["Old Mortimer's Den", 'Lone Tower', 'Mountain Peaks', 'Whirling Blades', 'Sissi Marksmen', 'Chaos Twister'], pathfinder))
+        .toEqual(['Chaos Twister', "Old Mortimer's Den", 'Whirling Blades'])
     })
 
     it('builds no wall', () => {

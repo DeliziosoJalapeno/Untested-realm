@@ -70,11 +70,11 @@ const AIR_WALL_UTILITY = ['Open Mausoleum', 'Updraft Ridge', 'Gothic Tower', 'Da
 // Raiders, Redmane Hyena) hit sites for life faster than a wall goes up, and Saracen Raiders is cast onto
 // your own sites, so no wall: sites to the side and behind, removal kept for the chargers, and Sissi /
 // Phase Assassin at the Pathfinder, who walks into range. The user sent back the defensive sites, Whirling
-// Blades, and once Chaos Twister and Darkest Dungeon; kept The Black Plague, Free City and Lightning Bolt;
-// and in the game they won kept their hand.
+// Blades (two times of three), Chaos Twister, Darkest Dungeon, and once Blink, Toolbox and Open Mausoleum;
+// kept The Black Plague, Free City, Lightning Bolt and Sissi Marksmen (cast on turn 3–4 in all three wins).
 const VS_PATHFINDER_PITCH: Record<string, number> = {
   'Whirling Blades': 1, 'Bottomless Pit': 1, "Old Mortimer's Den": 1, 'Wuthering Heights': 1,
-  'Darkest Dungeon': 2, 'Chaos Twister': 2,
+  'Darkest Dungeon': 2, 'Chaos Twister': 2, 'Blink': 2, 'Toolbox': 2, 'Open Mausoleum': 2,
 }
 
 export const AIR_WALL_INTERROGATOR: DeckPlan = {
