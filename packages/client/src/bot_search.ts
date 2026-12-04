@@ -1242,9 +1242,14 @@ export function lastSearchStats(): { nodes: number; ttHits: number; ttSize: numb
   return { nodes: NODES, ttHits: TT_HITS, ttSize: TT.size, timedOut: TIMED_OUT, plan: PLAN }
 }
 
+/** the first moves the last planning search weighed at its root, with the value it found under each
+ *  (empty when the last decision came from a fixed rule, not a search) — for analysis tools */
+export function lastRootAlts(): { action: Action; val: number }[] { return ROOT_ALTS.map(({ action, val }) => ({ action, val })) }
+
 /** forget every cached plan / tree / continuation, so the next call plans from scratch (tests / A-B checks). */
 export function resetSearchState(): void {
   PLAN = null; PLAN_SEAT = null; PLAN_TURN = -1
+  ROOT_ALTS = []
   for (const w of WARDS) { w.turn = -1; w.banned = new Set(); w.last = null }
   CONTS[0] = CONTS[1] = null
   TREES[0] = new Map(); TREES[1] = new Map()
