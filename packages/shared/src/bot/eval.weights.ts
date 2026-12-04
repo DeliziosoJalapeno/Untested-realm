@@ -150,9 +150,11 @@ export interface EvalWeights {
   exposedSite: number
   /** per point of predicted damage I can deal to the enemy's undefended, reachable sites. */
   foeExposedSite: number
-  /** per HOSTILE site (one that punishes enemies who come onto it: Troll Bridge, Briar Patch, Bottomless
-   *  Pit, Sea of Ash), scored to its controller; doubled while an enemy unit stands next to it (it is
-   *  in their way). Without it, trading a Sinkhole for a Troll Bridge scored exactly even. */
+  /** per HOSTILE site (one that punishes or blocks enemies who come onto it: Troll Bridge, Bottomless Pit,
+   *  Old Mortimer's Den, Perilous Bridge, The Void, …), scored to its controller; doubled while an enemy
+   *  unit stands next to it (it is in their way), and scaled by where it stands (full on the front row
+   *  screening the Avatar, about a third on the back row). Without it, trading a Sinkhole for a Troll
+   *  Bridge scored exactly even. */
   hostileSite: number
   /** × what the mask the Imposter wears is worth on this board (bot/imposter.ts maskWorth): the search
    *  pays its (3) when the mask beats what else the mana buys. */

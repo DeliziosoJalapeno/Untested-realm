@@ -12,7 +12,7 @@
 // pathfinding (the search itself resolves exact reachability by applying moves).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { GameState, PlayerId, UnitState } from '../engine/types'
-import { avatarOf, siteAt, orthAdjacentWrapped } from '../engine/grid'
+import { avatarOf, siteAt, orthAdjacentWrapped, GRID_H } from '../engine/grid'
 import { opponent } from '../engine/effects'
 import { effAttack, effDefence, effKeywords, siteSilenced, siteDisabledByArtifact, cemeteryActivations, isBlanked, isDisabled, withFrozenState } from '../engine/statics'
 import { affinity, baseSiteSquares } from '../engine/casting'
@@ -120,6 +120,7 @@ function predictedSiteLoss(state: GameState, owner: PlayerId): number {
       // a TAPPED attacker still counts: it untaps at end of turn, so it's a standing threat to this site
       // next turn. (Also: this stops a unit that just RAZED a site — now tapped on it — from "losing" the
       // threat it still poses, which otherwise made attacking a site look worse than merely threatening it.)
+      if (diesEntering(state, site.name, u)) continue // a Bottomless Pit / Old Mortimer's Den / The Void kills it on the way in
       if (stepDistance(u, site) <= attackReach(state, u)) maxPower = Math.max(maxPower, unitAttack(state, u))
     }
     if (maxPower > 0) loss += maxPower + siteManaOf(state, site) // life razed + mana denied
@@ -270,6 +271,35 @@ const HARMFUL_AREA_AURAS = new Set([
  *  bot values removing an enemy one (Sinkhole, razing) and keeping its own. */
 const HOSTILE_SITES: Record<string, number> = {
   'Troll Bridge': 1, 'Bottomless Pit': 1, 'Briar Patch': 0.6, 'Sea of Ash': 0.6,
+  "Old Mortimer's Den": 1, // kills the first minion that enters (either side's), then goes back to hand
+  'Perilous Bridge': 0.8, // a wall on its enemy-facing border for ground units
+  'The Void': 0.6, // a minion without Voidwalk can't stand on it — blocks my own minions too
+  'Free City': 0.4, // fights the enemy units that come onto it
+  'The Manor at Daperyll Hill': 0.4, // hits an enemy standing on it (needs four Air)
+}
+
+/** Would `u` die the moment it enters site `name`? Bottomless Pit kills non-Airborne minions, Old
+ *  Mortimer's Den kills any minion, The Void banishes minions without Voidwalk. Avatars always survive. */
+function diesEntering(state: GameState, name: string, u: UnitState): boolean {
+  if (u.isAvatar) return false
+  if (name === "Old Mortimer's Den") return true
+  if (name === 'Bottomless Pit') return !effKeywords(state, u).airborne
+  if (name === 'The Void') return !effKeywords(state, u).voidwalk
+  return false
+}
+
+/** Where a hostile site stands, for its controller: a site on its own front row (the row facing the enemy)
+ *  screens the Avatar and is worth the most, more so in the Avatar's own or a neighbouring column; one
+ *  pushed into the enemy half still blocks their approach; one on the back row, beside the Avatar, is
+ *  rarely in anyone's way. */
+function barrierPlacement(state: GameState, site: { x: number; y: number; controller: PlayerId | null }): number {
+  const owner = site.controller as PlayerId
+  const forward = owner === 0 ? site.y : GRID_H - 1 - site.y // rows forward of the owner's back row
+  const av = state.units[state.players[owner].avatarUnitId]
+  const near = av && Math.abs(av.x - site.x) <= 1 ? 0.25 : 0
+  if (forward === 1) return 1 + near
+  if (forward >= 2) return 0.6
+  return 0.35
 }
 
 /** how hard a site punishes enemies who come onto it (0 for an ordinary site) */
@@ -282,7 +312,7 @@ function hostileSiteBalance(state: GameState, me: PlayerId): number {
     const k = HOSTILE_SITES[s.name]
     if (!k || s.isRubble || s.controller == null) continue
     const blocking = Object.values(state.units).some((u) => u.controller !== s.controller && !u.carriedBy && Math.max(Math.abs(u.x - s.x), Math.abs(u.y - s.y)) === 1)
-    net += (s.controller === me ? 1 : -1) * k * (blocking ? 2 : 1)
+    net += (s.controller === me ? 1 : -1) * k * (blocking ? 2 : 1) * barrierPlacement(state, s)
   }
   return net
 }

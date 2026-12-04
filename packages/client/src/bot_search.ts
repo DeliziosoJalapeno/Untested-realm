@@ -52,6 +52,7 @@ import {
   type UnitState,
   type EvalWeights,
   underEnemySiteEater,
+  hostileSiteWeight,
 } from '@sorcery/shared'
 import { botAction, botNeedsToAct, forceAtlasDraw, botActionKey } from './bot'
 
@@ -936,8 +937,8 @@ function endTurnCleanup(state: GameState, me: PlayerId, cfg: SearchConfig): Acti
   return null
 }
 
-/** Hardcoded early development: on the bot's SECOND turn, plant a held site directly IN FRONT of its
- *  avatar (one square toward the enemy) if that's a legal placement — a deterministic opening the eval
+/** Hardcoded early development: on the bot's SECOND turn, plant a held site (a defensive one if it holds
+ *  one) directly IN FRONT of its avatar (one square toward the enemy) if that's a legal placement — a deterministic opening the eval
  *  alone doesn't reliably pick. Skipped for Pathfinders (they develop via their own ability) and once
  *  the avatar has already used its site action this turn. */
 function playSiteInFront(state: GameState, me: PlayerId): Action | null {
@@ -949,7 +950,9 @@ function playSiteInFront(state: GameState, me: PlayerId): Action | null {
   const fx = av.x
   const fy = av.y + (me === 0 ? 1 : -1) // "in front" = one square toward the enemy half
   if (underEnemySiteEater(state, me, fx, fy)) return null // an enemy Realm-Eater would just eat it
-  for (const cardId of state.players[me].hand) {
+  // a defensive site (Bottomless Pit, Old Mortimer's Den, …) goes in front first: that square screens the Avatar
+  const byGuard = [...state.players[me].hand].sort((a, b) => hostileSiteWeight(state.cards[b].name) - hostileSiteWeight(state.cards[a].name))
+  for (const cardId of byGuard) {
     const def = getCard(state.cards[cardId].name)
     if (def.type !== 'Site') continue
     if (legalSiteSquares(state, me, def.name).some((s) => s.x === fx && s.y === fy)) {

@@ -726,7 +726,9 @@ function mainPhase(state: GameState, me: PlayerId, banned?: Set<string>): Action
       const squares = legalSiteSquares(state, me).filter((s) => !underEnemySiteEater(state, me, s.x, s.y))
       if (squares.length > 0) {
         const best = [...squares].sort((a, b) => chebyshev(a, enemyAvatar) - chebyshev(b, enemyAvatar))[0]
-        const play: Action = { t: 'avatarSite', mode: 'play', cardId: siteCards[0], x: best.x, y: best.y }
+        // the square nearest the enemy gets the most defensive site held (Bottomless Pit before a tower)
+        const guard = [...siteCards].sort((a, b) => hostileSiteWeight(state.cards[b].name) - hostileSiteWeight(state.cards[a].name))[0]
+        const play: Action = { t: 'avatarSite', mode: 'play', cardId: guard, x: best.x, y: best.y }
         if (ok(play)) return play
       }
     } else if (p.atlas.length > 0 && wantMoreSites(state, me, inHand, hasAnyCastable(state, me, inHand))) {
