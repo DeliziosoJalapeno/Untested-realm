@@ -71,7 +71,8 @@ const AIR_WALL_UTILITY = ['Open Mausoleum', 'Updraft Ridge', 'Gothic Tower', 'Da
 // your own sites, so no wall: sites to the side and behind, removal kept for the chargers, and Sissi /
 // Phase Assassin at the Pathfinder, who walks into range. The user sent back the defensive sites, Whirling
 // Blades (two times of three), Chaos Twister, Darkest Dungeon, and once Blink, Toolbox and Open Mausoleum;
-// kept The Black Plague, Free City, Lightning Bolt and Sissi Marksmen (cast on turn 3–4 in all three wins).
+// kept The Black Plague, Free City and Lightning Bolt. Sissi Marksmen is weak here (the user's read): the
+// Pathfinder leaves its home row, so the shot across the edge rarely finds it, and Betrayal turns it on you.
 const VS_PATHFINDER_PITCH: Record<string, number> = {
   'Whirling Blades': 1, 'Bottomless Pit': 1, "Old Mortimer's Den": 1, 'Wuthering Heights': 1,
   'Darkest Dungeon': 2, 'Chaos Twister': 2, 'Blink': 2, 'Toolbox': 2, 'Open Mausoleum': 2,
