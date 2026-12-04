@@ -3,6 +3,7 @@
 // a player's own variants of the deck get the plan too. A plan steers the openings the search is weakest
 // at — which cards to mulligan, which site goes where — and adds one eval term for the shape of the board.
 import type { GameState, PlayerId } from '../engine/types'
+import type { EvalWeights } from './eval.weights'
 import { getCard } from '../cards/db'
 import { GRID_H } from '../engine/grid'
 import { getScript } from '../cards/scripts/registry'
@@ -34,6 +35,10 @@ export interface PlanMatchup {
   /** this matchup's mulligan, replacing the plan's */
   mulliganScore?: (name: string, handNames: string[]) => number
   mulliganKeep?: number
+  /** eval weights scaled in this matchup (multipliers) */
+  weights?: Partial<Record<keyof EvalWeights, number>>
+  /** fill the squares the foe Pathfinder could blaze into (its orthogonal void / rubble neighbours) */
+  cutOffBlaze?: boolean
 }
 
 /** the opposing Avatar develops by blazing (Pathfinder) and so walks the board */
@@ -108,6 +113,11 @@ export const AIR_WALL_INTERROGATOR: DeckPlan = {
     wall: false,
     mulliganScore: (name) => VS_PATHFINDER_PITCH[name] ?? 5,
     mulliganKeep: 3,
+    // the user's read (Dec 2026): go full aggro and cut off their site placements. A Pathfinder can only
+    // play sites by blazing into an orthogonally adjacent void or rubble, so sites of mine on those squares
+    // stop its development — and building out of home toward it is no longer "premature".
+    weights: { foeLifePressure: 1.5, foeAvatarThreatened: 2, homePremature: 0 },
+    cutOffBlaze: true,
   }],
 }
 

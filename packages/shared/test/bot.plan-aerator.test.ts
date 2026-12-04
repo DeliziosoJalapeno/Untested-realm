@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { createGame, featuredDecks, type GameState } from '../src'
 import { deckPlanFor, planMulligan, planFirstSite, planWallScore, planWallActive, AIR_WALL_INTERROGATOR } from '../src/bot/plans'
 import { placeSite } from './helpers'
+import { explainEval } from '../src/bot/eval'
 
 const aerator = featuredDecks.find((d) => d.name === 'Aerator Sissi')!
 const other = featuredDecks.find((d) => d.name === 'Fire Necromancer')!
@@ -69,6 +70,16 @@ describe('Air wall Interrogator plan', () => {
       // the one miss of five: the user kept Whirling Blades here, having sent it back the other two times
       expect(sentBack(["Old Mortimer's Den", 'Lone Tower', 'Mountain Peaks', 'Whirling Blades', 'Sissi Marksmen', 'Chaos Twister'], pathfinder))
         .toEqual(['Chaos Twister', "Old Mortimer's Den", 'Whirling Blades'])
+    })
+
+    it('goes for the Pathfinder: filling a square it could blaze into scores better', () => {
+      const open = withHand([], pathfinder); const pf = open.units[open.players[1].avatarUnitId]
+      const shut = withHand([], pathfinder)
+      placeSite(shut, 0, 'Lone Tower', pf.x, pf.y - 1) // the square in front of the Pathfinder
+      const t0 = explainEval(open, 0).terms, t1 = explainEval(shut, 0).terms
+      expect(t0.planBlazeRoom).toBeLessThan(0)
+      expect(t1.planBlazeRoom!).toBeGreaterThan(t0.planBlazeRoom!)
+      expect(explainEval(withHand([]), 0).terms.planBlazeRoom).toBeUndefined() // only against a Pathfinder
     })
 
     it('builds no wall', () => {

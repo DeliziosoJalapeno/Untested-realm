@@ -22,7 +22,7 @@ import { cardImpact } from '../cards/pso'
 import { getScript } from '../cards/scripts/registry'
 import { DEFAULT_WEIGHTS, type EvalWeights } from './eval.weights'
 import { imposterMaskOf, maskWorth } from './imposter'
-import { deckPlanFor, planWallScore } from './plans'
+import { deckPlanFor, planWallScore, planMatchup, type PlanMatchup } from './plans'
 
 const ELEMENTS = ['air', 'earth', 'fire', 'water'] as const
 
@@ -410,7 +410,29 @@ export interface EvalBreakdown {
 }
 
 /** the same computation as `evaluate`, but returns a per-feature breakdown for tuning/inspection. */
+/** `w` with a deck-plan matchup's multipliers applied (cached per base weights and matchup) */
+const scaledMemo = new WeakMap<EvalWeights, Map<PlanMatchup, EvalWeights>>()
+function matchupWeights(w: EvalWeights, m: PlanMatchup): EvalWeights {
+  let byM = scaledMemo.get(w)
+  if (!byM) { byM = new Map(); scaledMemo.set(w, byM) }
+  let out = byM.get(m)
+  if (!out) {
+    out = { ...w }
+    for (const [k, f] of Object.entries(m.weights ?? {})) (out as any)[k] = (w as any)[k] * (f as number)
+    byM.set(m, out)
+  }
+  return out
+}
+
+/** squares a foe Pathfinder could blaze into: orthogonally adjacent (wrapped) bare void or rubble */
+function foeBlazeRoom(state: GameState, me: PlayerId): number {
+  const foeAv = avatarOf(state, opponent(me))
+  if (!foeAv) return 0
+  return orthAdjacentWrapped(state, foeAv.x, foeAv.y).filter((s) => { const site = siteAt(state, s.x, s.y); return !site || site.isRubble }).length
+}
+
 export function explainEval(state: GameState, me: PlayerId, w: EvalWeights = DEFAULT_WEIGHTS): EvalBreakdown {
+  { const plan = deckPlanFor(state, me); const m = plan ? planMatchup(plan, state, me) : null; if (m?.weights) w = matchupWeights(w, m) }
   memoState = state
   try {
     return withFrozenState(state, () => explainEvalRaw(state, me, w))
@@ -537,7 +559,8 @@ function explainEvalRaw(state: GameState, me: PlayerId, w: EvalWeights): EvalBre
   terms.exposedSite = -w.exposedSite * predictedSiteLoss(state, me) // my sites the foe can raze (life + mana)
   terms.foeExposedSite = w.foeExposedSite * predictedSiteLoss(state, foe) // enemy sites I can raze
   { const h = hostileSiteBalance(state, me); if (h) terms.hostileSite = w.hostileSite * h }
-  { const plan = deckPlanFor(state, me); const v = plan ? planWallScore(plan, state, me) : 0; if (v) terms.planWall = w.planWall * v }
+  { const plan = deckPlanFor(state, me); const v = plan ? planWallScore(plan, state, me) : 0; if (v) terms.planWall = w.planWall * v
+    if (plan && planMatchup(plan, state, me)?.cutOffBlaze) { const n = foeBlazeRoom(state, me); terms.planBlazeRoom = -w.planBlazeRoom * (n + (n === 0 ? 0 : 1)) } }
   // the Imposter's mask: what it gives on this board, mine minus theirs
   { const mine = imposterMaskOf(state, me), theirs = imposterMaskOf(state, foe)
     const v = (mine ? maskWorth(state, me, mine) : 0) - (theirs ? maskWorth(state, foe, theirs) : 0)
