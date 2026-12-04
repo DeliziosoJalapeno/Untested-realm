@@ -6,7 +6,6 @@ import type { GameState, PlayerId } from '../engine/types'
 import type { EvalWeights } from './eval.weights'
 import { getCard } from '../cards/db'
 import { GRID_H } from '../engine/grid'
-import { getScript } from '../cards/scripts/registry'
 
 export interface DeckPlan {
   name: string
@@ -21,15 +20,16 @@ export interface DeckPlan {
   anchor: string
   /** sites that make the wall on the front row's middle three squares */
   wall: string[]
-  /** matchups that change the plan (the first one whose `when` holds applies) */
-  matchups?: PlanMatchup[]
+  /** the ways this deck can play a game, by name */
+  styles: Record<string, PlanMatchup>
+  /** the style to play against each opposing Avatar (public from the start); unlisted → `defaultStyle` */
+  profiles: Record<string, string>
+  defaultStyle: string
 }
 
-/** how a plan changes against a particular kind of opponent */
+/** one way to play the deck (a matchup style) */
 export interface PlanMatchup {
   name: string
-  /** does it apply? (looks only at what `me` can see: the opposing Avatar is public) */
-  when: (state: GameState, me: PlayerId) => boolean
   /** build the plan's wall (anchor in front, wall eval term) in this matchup? */
   wall: boolean
   /** this matchup's mulligan, replacing the plan's */
@@ -41,11 +41,9 @@ export interface PlanMatchup {
   cutOffBlaze?: boolean
 }
 
-/** the opposing Avatar develops by blazing (Pathfinder) and so walks the board */
-export const foeIsPathfinder = (state: GameState, me: PlayerId): boolean => {
-  const foeAv = state.units[state.players[me === 0 ? 1 : 0].avatarUnitId]
-  return !!foeAv && getScript(foeAv.name)?.noStandardSiteAction === true
-}
+/** test harness only: play every plan deck in this style, whoever the opponent is (null → the profiles) */
+let STYLE_OVERRIDE: string | null = null
+export function setPlanStyleOverride(style: string | null): void { STYLE_OVERRIDE = style }
 
 const owns = (state: GameState, me: PlayerId, name: string): boolean => {
   for (const id in state.cards) { const c = state.cards[id]; if (c.owner === me && c.name === name) return true }
@@ -78,6 +76,10 @@ const AIR_WALL_UTILITY = ['Open Mausoleum', 'Updraft Ridge', 'Gothic Tower', 'Da
 // Blades (two times of three), Chaos Twister, Darkest Dungeon, and once Blink, Toolbox and Open Mausoleum;
 // kept The Black Plague, Free City and Lightning Bolt. Sissi Marksmen is weak here (the user's read): the
 // Pathfinder leaves its home row, so the shot across the edge rarely finds it, and Betrayal turns it on you.
+// racing: damage to the foe Avatar counts 1.5×, a threat on it 2×, and building out of home toward the
+// foe is no longer "premature"
+const RACE_WEIGHTS: Partial<Record<keyof EvalWeights, number>> = { foeLifePressure: 1.5, foeAvatarThreatened: 2, homePremature: 0 }
+
 const VS_PATHFINDER_PITCH: Record<string, number> = {
   'Whirling Blades': 1, 'Bottomless Pit': 1, "Old Mortimer's Den": 1, 'Wuthering Heights': 1,
   'Darkest Dungeon': 2, 'Chaos Twister': 2, 'Blink': 2, 'Toolbox': 2, 'Open Mausoleum': 2,
@@ -107,18 +109,23 @@ export const AIR_WALL_INTERROGATOR: DeckPlan = {
   firstSites: AIR_WALL_UTILITY,
   anchor: 'Perilous Bridge',
   wall: ['Perilous Bridge', 'Bottomless Pit', 'The Void', 'Open Mausoleum', 'Wuthering Heights'],
-  matchups: [{
-    name: 'vs Pathfinder',
-    when: foeIsPathfinder,
-    wall: false,
-    mulliganScore: (name) => VS_PATHFINDER_PITCH[name] ?? 5,
-    mulliganKeep: 3,
-    // the user's read (Dec 2026): go full aggro and cut off their site placements. A Pathfinder can only
-    // play sites by blazing into an orthogonally adjacent void or rubble, so sites of mine on those squares
-    // stop its development — and building out of home toward it is no longer "premature".
-    weights: { foeLifePressure: 1.5, foeAvatarThreatened: 2, homePremature: 0 },
-    cutOffBlaze: true,
-  }],
+  styles: {
+    // the wall (above): against decks that come at you on the ground — the user's Necromancer games
+    wall: { name: 'wall', wall: true },
+    // race: no wall, damage first, build wherever helps
+    race: { name: 'race', wall: false, weights: RACE_WEIGHTS },
+    // race and box in a Pathfinder. The user's read (Dec 2026): go full aggro and cut off their site
+    // placements. A Pathfinder can only play sites by blazing into an orthogonally adjacent void or rubble,
+    // so sites of mine on those squares stop its development.
+    'race-cutoff': {
+      name: 'race-cutoff', wall: false, weights: RACE_WEIGHTS, cutOffBlaze: true,
+      mulliganScore: (name) => VS_PATHFINDER_PITCH[name] ?? 5, mulliganKeep: 3,
+    },
+  },
+  // by opposing Avatar. Necromancer: the user's wins (and 9–1 for the bot against Fire Necromancer).
+  // Pathfinder: the user's games and read. The rest are being worked out (see the matchup tests).
+  profiles: { Necromancer: 'wall', Pathfinder: 'race-cutoff' },
+  defaultStyle: 'wall',
 }
 
 export const DECK_PLANS: DeckPlan[] = [AIR_WALL_INTERROGATOR]
@@ -129,9 +136,11 @@ export function deckPlanFor(state: GameState, me: PlayerId): DeckPlan | null {
   return null
 }
 
-/** the matchup of `plan` that applies in this game, or null */
+/** the style `plan` plays in this game: its profile for the opposing Avatar, else its default */
 export function planMatchup(plan: DeckPlan, state: GameState, me: PlayerId): PlanMatchup | null {
-  return plan.matchups?.find((m) => m.when(state, me)) ?? null
+  if (STYLE_OVERRIDE && plan.styles[STYLE_OVERRIDE]) return plan.styles[STYLE_OVERRIDE]
+  const foeAv = state.units[state.players[me === 0 ? 1 : 0].avatarUnitId]
+  return plan.styles[(foeAv && plan.profiles[foeAv.name]) || plan.defaultStyle] ?? null
 }
 
 /** does the plan build its wall in this game? (not in a matchup that switches it off) */
