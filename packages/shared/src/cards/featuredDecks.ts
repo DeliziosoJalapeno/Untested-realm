@@ -1932,7 +1932,9 @@ export const featuredDecks: DeckList[] = [
   },
   // Aerator Sissi (4 Dec 2026): the AotR 2026 rainbow-foil Air Interrogator list ("Aerator"), with Sissi Marksmen
   // in for Cloud Spirit, three for three. Sissi shoots across the top/bottom edge from your back row into the enemy
-  // back row, so she triggers Interrogator from home without taking a strike back. Everything else is the original.
+  // back row, so she triggers Interrogator from home without taking a strike back. The White Death replaces the
+  // spellbook Grapple Shot (one stays in the collection): its first, stealthed shot is Lethal from three squares, the
+  // answer to the Water 4/4s and 5/5s (Lugbog Cat, Bruin, Questing Beast, Failed Mutation) that beat the original.
   {
     "name": "Aerator Sissi",
     "avatar": "Interrogator",
@@ -1951,7 +1953,6 @@ export const featuredDecks: DeckList[] = [
       "Vampire Bats": 2,
       "Blightstone": 1,
       "Gibbous Nightgaunts": 3,
-      "Grapple Shot": 1,
       "Phase Assassin": 3,
       "Screamer": 1,
       "Sphere of Animosity": 1,
@@ -1976,7 +1977,8 @@ export const featuredDecks: DeckList[] = [
       "Grandmaster Wizard": 1,
       "Thundering Giant": 2,
       "Arcane Barrage": 1,
-      "Sissi Marksmen": 3
+      "Sissi Marksmen": 3,
+      "The White Death": 1
     },
     "atlas": {
       "Bottomless Pit": 2,
