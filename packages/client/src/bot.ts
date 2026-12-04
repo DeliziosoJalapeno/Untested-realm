@@ -51,6 +51,9 @@ import {
   cloneState,
   underEnemySiteEater,
   hostileSiteWeight,
+  deckPlanFor,
+  planFirstSite,
+  planMulligan,
   maskChoices,
   imposterMaskOf,
   grantedAbilities,
@@ -410,6 +413,9 @@ function answerPrompt(state: GameState, me: PlayerId, prompt: any): Action {
       // forced first-turn site: play one under the avatar. Prefer a land site
       // (provides threshold + mana); fall back to the first offered site.
       const ids: string[] = prompt.data?.ids ?? []
+      const plan = deckPlanFor(state, me)
+      const planned = plan ? planFirstSite(plan, state, ids) : null
+      if (planned) return answer(planned)
       const land = ids.find((id) => {
         const def = getCard(state.cards[id].name)
         const t = def.thresholds
@@ -669,6 +675,8 @@ function isAvatarThreatened(state: GameState, me: PlayerId, attacker: UnitState)
 
 function mulliganChoice(state: GameState, me: PlayerId): Action {
   const p = state.players[me]
+  const plan = deckPlanFor(state, me)
+  if (plan) { const back = planMulligan(plan, state, me); return back.length ? { t: 'mulligan', back } : { t: 'keepHand' } }
   const sites = p.hand.filter((id) => getCard(state.cards[id].name).type === 'Site')
   const spells = p.hand.filter((id) => getCard(state.cards[id].name).type !== 'Site')
   if (sites.length === 0 && spells.length > 0) {

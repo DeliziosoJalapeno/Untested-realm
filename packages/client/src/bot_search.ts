@@ -53,6 +53,9 @@ import {
   type EvalWeights,
   underEnemySiteEater,
   hostileSiteWeight,
+  deckPlanFor,
+  planMulligan,
+  planFirstSite,
 } from '@sorcery/shared'
 import { botAction, botNeedsToAct, forceAtlasDraw, botActionKey } from './bot'
 
@@ -784,6 +787,8 @@ const ELS = ['air', 'earth', 'fire', 'water'] as const
  *  2. if a spell we intend to keep needs an element NO site in hand can provide, also toss the
  *     "redundant" sites (those providing none of the elements our keepable spells need) to dig. */
 export function mulliganTargets(state: GameState, me: PlayerId): string[] {
+  const plan = deckPlanFor(state, me)
+  if (plan) return planMulligan(plan, state, me) // a deck with a game plan mulligans the way its pilot does
   const cards = state.players[me].hand.map((id) => ({ id, def: getCard(state.cards[id].name) }))
   const maxThr = (t: { air: number; earth: number; fire: number; water: number }) => Math.max(t.air, t.earth, t.fire, t.water)
   const spellScore = (d: { cost: number | null; thresholds: any }) => (d.cost ?? 0) + maxThr(d.thresholds)
@@ -950,8 +955,11 @@ function playSiteInFront(state: GameState, me: PlayerId): Action | null {
   const fx = av.x
   const fy = av.y + (me === 0 ? 1 : -1) // "in front" = one square toward the enemy half
   if (underEnemySiteEater(state, me, fx, fy)) return null // an enemy Realm-Eater would just eat it
-  // a defensive site (Bottomless Pit, Old Mortimer's Den, …) goes in front first: that square screens the Avatar
-  const byGuard = [...state.players[me].hand].sort((a, b) => hostileSiteWeight(state.cards[b].name) - hostileSiteWeight(state.cards[a].name))
+  // a deck plan's anchor (Aerator: Perilous Bridge) goes in front first; else a defensive site (Bottomless
+  // Pit, Old Mortimer's Den, …): that square screens the Avatar
+  const plan = deckPlanFor(state, me)
+  const guard = (id: string) => (plan && state.cards[id].name === plan.anchor ? 10 : 0) + hostileSiteWeight(state.cards[id].name)
+  const byGuard = [...state.players[me].hand].sort((a, b) => guard(b) - guard(a))
   for (const cardId of byGuard) {
     const def = getCard(state.cards[cardId].name)
     if (def.type !== 'Site') continue
@@ -1006,6 +1014,12 @@ function searchBotActionInner(state: GameState, me: PlayerId, cfg: SearchConfig)
   // (overriding the search's usual preference for spells). See forceAtlasDraw.
   if (p0 && p0.kind === 'drawDeck' && actingSeatFor(state, p0.player) === me && forceAtlasDraw(state, me)) {
     return { t: 'prompt', promptId: p0.id, choice: 'atlas' }
+  }
+  // A deck plan picks the forced first site itself (a utility site; its anchor waits to go in front).
+  if (p0 && p0.kind === 'firstSite' && actingSeatFor(state, p0.player) === me) {
+    const plan = deckPlanFor(state, me)
+    const pick = plan ? planFirstSite(plan, state, (p0.data?.ids ?? []) as string[]) : null
+    if (pick) return { t: 'prompt', promptId: p0.id, choice: pick }
   }
   // Hardcoded turn-2 opening: plant a held site directly in front of the avatar before searching.
   if (!p0 && state.activePlayer === me) {

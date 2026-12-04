@@ -156,6 +156,9 @@ export interface EvalWeights {
    *  screening the Avatar, about a third on the back row). Without it, trading a Sinkhole for a Troll
    *  Bridge scored exactly even. */
   hostileSite: number
+  /** a deck with a game plan (bot/plans.ts): per point of its front-row wall (anchor in front of the
+   *  Avatar 2, each other wall site on the middle three front squares 1) */
+  planWall: number
   /** × what the mask the Imposter wears is worth on this board (bot/imposter.ts maskWorth): the search
    *  pays its (3) when the mask beats what else the mana buys. */
   imposterMask: number
@@ -247,6 +250,7 @@ export const DEFAULT_WEIGHTS: EvalWeights = {
   siteControl: 0, // folded into the diminishing siteWorth (kept for compat)
   exposedSite: 5, // my razable sites (defence)
   foeExposedSite: 5, // enemy razable sites — a damage route
+  planWall: 10, // the Aerator wall: Perilous Bridge in front of the Avatar, Pit / Void beside it
   hostileSite: 12, // ≈ a 3-cost aura: worth removing the enemy's, worth keeping your own
   imposterMask: 1,
   homeIntruded: 40, // SEVERE — an enemy site inside your home

@@ -1,6 +1,6 @@
 // Play Sorcery Online statistics (the saved snapshot) and the three places the bots use them.
 import { describe, it, expect } from 'vitest'
-import { psoInfo, psoCard, cardImpact, openingLift, psoMeta, psoSiteOpenings, allCards, unitValue, DEFAULT_WEIGHTS, createGame, applyAction, featuredDecks } from '@sorcery/shared'
+import { psoInfo, psoCard, cardImpact, openingLift, psoMeta, psoSiteOpenings, allCards, unitValue, DEFAULT_WEIGHTS, createGame, applyAction, featuredDecks, deckPlanFor } from '@sorcery/shared'
 import { botAction } from '../src/bot'
 import { scene } from '../src/tutorial/scene'
 import { deckReference } from '../src/claude_bot'
@@ -49,6 +49,7 @@ describe('PSO statistics snapshot', () => {
       const g = createGame([featuredDecks[i % featuredDecks.length], featuredDecks[(i + 1) % featuredDecks.length]], ['A', 'B'], 300 + i, 0)
       for (let k = 0; k < 6 && g.prompts.length; k++) if (!applyAction(g, g.prompts[0].player, botAction(g, g.prompts[0].player)).ok) break
       if (g.phase !== 'mulligan') continue
+      if (deckPlanFor(g, 0)) continue // a deck with a game plan mulligans by its plan (bot.plan-aerator.test.ts)
       hands++
       const sites = g.players[0].hand.filter((id) => allCards.find((c) => c.name === g.cards[id].name)?.type === 'Site').length
       const a = botAction(g, 0)
