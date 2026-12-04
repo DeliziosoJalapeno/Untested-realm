@@ -1930,12 +1930,93 @@ export const featuredDecks: DeckList[] = [
       "Firebolts": 1
     }
   },
+  // Aerator Sissi (4 Dec 2026): the AotR 2026 rainbow-foil Air Interrogator list ("Aerator"), with Sissi Marksmen
+  // in for Cloud Spirit, three for three. Sissi shoots across the top/bottom edge from your back row into the enemy
+  // back row, so she triggers Interrogator from home without taking a strike back. Everything else is the original.
+  {
+    "name": "Aerator Sissi",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Amethyst Core": 1,
+      "Torshammar Trinket": 1,
+      "Bitter Departed": 1,
+      "Blink": 1,
+      "Fine Courser": 1,
+      "Forsaken": 2,
+      "Gossamer Ghost": 2,
+      "Highland Falconer": 2,
+      "Lightning Bolt": 2,
+      "Palliburrie Bats": 1,
+      "Toolbox": 2,
+      "Vampire Bats": 2,
+      "Blightstone": 1,
+      "Gibbous Nightgaunts": 3,
+      "Grapple Shot": 1,
+      "Phase Assassin": 3,
+      "Screamer": 1,
+      "Sphere of Animosity": 1,
+      "Sturmgeist": 2,
+      "The Hexham Haunts": 1,
+      "Avenging Angel": 1,
+      "Bane of Aventis": 1,
+      "Black Cat": 1,
+      "Chaos Twister": 2,
+      "Char Omphalos": 1,
+      "Gyre Hippogriffs": 3,
+      "Maddening Bells": 1,
+      "Rolling Boulder": 2,
+      "Skirmishers of Mu": 1,
+      "The Black Plague": 1,
+      "The Faerie Queene": 1,
+      "Witherwing Hero": 1,
+      "Daperyll Vampire": 2,
+      "Hounds of Ondaros": 2,
+      "Legion of Gall": 1,
+      "Whirling Blades": 2,
+      "Grandmaster Wizard": 1,
+      "Thundering Giant": 2,
+      "Arcane Barrage": 1,
+      "Sissi Marksmen": 3
+    },
+    "atlas": {
+      "Bottomless Pit": 2,
+      "Cloud City": 1,
+      "Darkest Dungeon": 1,
+      "Dark Tower": 2,
+      "Free City": 1,
+      "Gothic Tower": 2,
+      "Lone Tower": 2,
+      "Mirror Realm": 1,
+      "Mountain Peaks": 3,
+      "Old Mortimer's Den": 1,
+      "Open Mausoleum": 2,
+      "Perilous Bridge": 2,
+      "River Rapids": 2,
+      "The Manor at Daperyll Hill": 1,
+      "The Void": 1,
+      "Updraft Ridge": 3,
+      "Watchtower": 1,
+      "Wuthering Heights": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Blink": 1,
+      "Disenchant": 1,
+      "Displace": 1,
+      "Lightning Bolt": 1,
+      "Grapple Shot": 1,
+      "Murder of Crows": 1,
+      "Raise Militia": 1,
+      "Arc Lightning": 1,
+      "Highland Clansmen": 1
+    }
+  },
   fvlPrecon('precon:fvl-frost', 'Frost Mage (FvL precon)'),
   fvlPrecon('precon:fvl-lava', 'Lavamancer (FvL precon)'),
 ]
 
 /** Decks built for the player, and brews they are testing: listed in the picker, but not part of the meta field. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Ashen Ossuary', 'Lava Boy', "Heretic's Brand", 'Bone Tide', 'Bone Tide (paper)', 'Cold Snap', 'Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Air/Earth Imposter (PSO sleeper)', 'Burnt Toasties', 'Smoke Interrogator', 'Air/Earth Archimago (Sorcerers Summit)', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe', 'Aerator Sissi'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the tournament lists and the
  *  test build, without the FvL precons and without the player's own builds. */
