@@ -90,6 +90,8 @@ export interface SearchConfig {
   humanDraws?: boolean
   /** rank an artifact cast by the best attack it makes possible (set-up moves); on unless false */
   setupRanking?: boolean
+  /** open like the user (curve mulligan, a plain first site); on unless false — false = the old rules */
+  humanOpenings?: boolean
   /** multi-turn lookahead APPLIES only while the current turn is ≤ this (early game only). Set 0 to
    *  disable. */
   earlyPlanUntilTurn: number
@@ -1028,7 +1030,10 @@ function playSiteInFront(state: GameState, me: PlayerId): Action | null {
 /** Choose `me`'s next action. On the first decision of my turn this searches the whole turn tree and
  *  caches a contingency plan; subsequent actions replay it (instant) until reality diverges. */
 export function searchBotAction(state: GameState, me: PlayerId, cfg: SearchConfig = DEFAULT_SEARCH): Action {
-  if (state.phase === 'mulligan') return { t: 'mulligan', back: mulliganTargets(state, me) }
+  if (state.phase === 'mulligan') {
+    const plan = deckPlanFor(state, me)
+    return { t: 'mulligan', back: cfg.humanOpenings === false && !plan ? thresholdMulligan(state, me) : mulliganTargets(state, me) }
+  }
   // the bot's own anti-loop ward: a main-phase action that left the position's score exactly where it was
   // (an ability opened and cancelled, a move there and back) is not offered again this turn. The app
   // keeps such a list too (cfg.banned); this one also covers every other caller.
@@ -1078,7 +1083,7 @@ function searchBotActionInner(state: GameState, me: PlayerId, cfg: SearchConfig)
     const plan = deckPlanFor(state, me)
     const ids = (p0.data?.ids ?? []) as string[]
     // no plan: the user's rule — a plain site under the Avatar, defensive sites kept for the front
-    const pick = plan ? planFirstSite(plan, state, ids) : humanFirstSite(state, ids, (n) => hostileSiteWeight(n) > 0)
+    const pick = plan ? planFirstSite(plan, state, ids) : cfg.humanOpenings === false ? null : humanFirstSite(state, ids, (n) => hostileSiteWeight(n) > 0)
     if (pick) return { t: 'prompt', promptId: p0.id, choice: pick }
   }
   // Hardcoded turn-2 opening: plant a held site directly in front of the avatar before searching.
