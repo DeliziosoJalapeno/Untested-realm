@@ -88,6 +88,8 @@ export interface SearchConfig {
   /** draw like the user (`humanDrawPile`): a site while none is in hand and fewer than five are in play.
    *  On unless false; takes precedence over proceduralDraws. */
   humanDraws?: boolean
+  /** rank an artifact cast by the best attack it makes possible (set-up moves); on unless false */
+  setupRanking?: boolean
   /** multi-turn lookahead APPLIES only while the current turn is ≤ this (early game only). Set 0 to
    *  disable. */
   earlyPlanUntilTurn: number
@@ -744,6 +746,7 @@ function searchNode(state: GameState, me: PlayerId, cfg: SearchConfig, deadline:
   // a target prompt OR a card draw aren't pruned before their consequences are applied.
   const myAvatarId = state.players[me].avatarUnitId
   const myAv = state.units[myAvatarId]
+  let plainBest: number | undefined // the best attack without a set-up cast (computed once, when needed)
   const avatarLow = !!myAv && (myAv.deathsDoor || (myAv.life ?? 20) <= 6)
   const scored = kids.map((c) => {
     const di = drawInfo(state, c.next, me)
@@ -755,7 +758,14 @@ function searchNode(state: GameState, me: PlayerId, cfg: SearchConfig, deadline:
     // attacks, site-plays resolve at once, so a cheap eval is accurate AND far cheaper — ranking every
     // move through a full prompt rollout is what blows the time budget (→ timeouts → re-plan-every-action).
     const resolve = (c.action.t === 'castSpell' || c.action.t === 'activate') && Date.now() < deadline
-    const s = (resolve ? resolvedEval(c.next, me, cfg, deadline) : evaluate(c.next, me, w)) + own - selfHarm
+    let s = (resolve ? resolvedEval(c.next, me, cfg, deadline) : evaluate(c.next, me, w)) + own - selfHarm
+    // a set-up cast (an artifact for a bearer, e.g. Torshammar Trinket's +1 power) is ranked by the best
+    // attack it makes possible, when that beats every attack available without it — otherwise a cast
+    // that only pays off in the next action is cut from the shortlist before that attack is ever seen
+    if (resolve && cfg.setupRanking !== false && c.action.t === 'castSpell' && isArtifactCast(state, c.action)) {
+      const setup = bestAttackAfter(c.next, me, cfg, deadline)
+      if (setup > (plainBest ??= bestAttackAfter(state, me, cfg, deadline)) + 1) s = Math.max(s, setup + own - selfHarm - 0.5)
+    }
     return { c, di, own, s }
   })
   scored.sort((a, b) => b.s - a.s)
@@ -785,6 +795,34 @@ function searchNode(state: GameState, me: PlayerId, cfg: SearchConfig, deadline:
   }
   if (depth === ROOT_DEPTH) ROOT_PICK = bestPick
   return { val: bestVal, plan: { kind: 'act', action: bestAction, next: bestNext } }
+}
+
+/** is `a` the cast of an Artifact card? */
+function isArtifactCast(state: GameState, a: Action): boolean {
+  if (a.t !== 'castSpell') return false
+  const name = state.cards[a.cardId]?.name
+  return !!name && cardType(name) === 'Artifact'
+}
+
+/** The best position one attack away from `state` (my open choices answered first, each way — so a
+ *  bearer prompt tries every bearer): each attack's fight played out, the opponent's answers worst-for-me.
+ *  -Infinity when no attack is possible. */
+function bestAttackAfter(state: GameState, me: PlayerId, cfg: SearchConfig, deadline: number): number {
+  let starts: GameState[] = [state]
+  const p = state.prompts[0]
+  if (p && actingSeatFor(state, p.player) === me) {
+    const kids = expandActions(state, me, { deadline, minionCasters: cfg.minionCasters })
+    NODES += kids.length
+    starts = kids.map((k) => resolvePrompts(k.next, me, cfg, deadline))
+  }
+  let best = -Infinity
+  for (const s of starts) {
+    if (Date.now() > deadline || !controlMine(s, me) || s.prompts[0]) continue
+    const kids = expandActions(s, me, { deadline, minionCasters: cfg.minionCasters }).filter((k) => k.action.t === 'moveAttack' && !!k.action.attack)
+    NODES += kids.length
+    for (const k of kids) { const v = evaluate(resolvePrompts(k.next, me, cfg, deadline), me, cfg.weights); if (v > best) best = v }
+  }
+  return best
 }
 
 const ELS = ['air', 'earth', 'fire', 'water'] as const

@@ -15,7 +15,7 @@
 import type { Action, GameState, PlayerId, Region, UnitState } from '../engine/types'
 import { applyAction, canActivate, actingSeatFor } from '../engine/game'
 import { reachableWithPaths } from '../engine/movement'
-import { canCast, legalSiteSquares, validateSummonAt, legalTargetsFor, targetRefId, type TargetPick } from '../engine/casting'
+import { canCast, canHandArtifactTo, legalSiteSquares, validateSummonAt, legalTargetsFor, targetRefId, type TargetPick } from '../engine/casting'
 import { grantedAbilities, effAttack, effDefence, effKeywords, isCarriableArtifact, artifactController } from '../engine/statics'
 import { GRID_H, GRID_W, orthAdjacentWrapped, siteAt, abilityAnchor } from '../engine/grid'
 import { getCard } from '../cards/db'
@@ -357,6 +357,13 @@ export function expandActions(state: GameState, player: PlayerId, opts?: { deadl
     } else {
       // Artifact / Aura: trial-apply confirms placement (fewer of these; no cheap shared validator)
       for (const sq of placementSquares(state)) push({ t: 'castSpell', cardId, casterId: avatarId, at: { x: sq.x, y: sq.y, region: 'surface' } })
+      // an artifact may also be cast straight into one of my units' hands, as a player does (Torshammar
+      // Trinket onto the minion about to fight) — conjured on a square, it takes a separate pick-up first
+      if (def.type === 'Artifact') {
+        for (const u of Object.values(state.units)) {
+          if (canHandArtifactTo(state, me, def.name, u)) push({ t: 'castSpell', cardId, casterId: avatarId, extra: { giveTo: u.id } })
+        }
+      }
     }
   }
   // draw a site off the atlas
