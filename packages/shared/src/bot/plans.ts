@@ -6,6 +6,7 @@ import type { GameState, PlayerId } from '../engine/types'
 import type { EvalWeights } from './eval.weights'
 import { getCard } from '../cards/db'
 import { GRID_H } from '../engine/grid'
+import { isBasicSite } from './human'
 
 export interface DeckPlan {
   name: string
@@ -163,8 +164,11 @@ export function planMulligan(plan: DeckPlan, state: GameState, me: PlayerId): st
     .map((c) => c.id)
 }
 
-/** the plan's pick for the forced first site among `ids`: a utility site, never the anchor or a wall site */
+/** the plan's pick for the forced first site among `ids`: a plain site if there is one (the user's rule:
+ *  basic sites go under the Avatar), else a utility site; never the anchor or a wall site */
 export function planFirstSite(plan: DeckPlan, state: GameState, ids: string[]): string | null {
+  const basic = ids.find((i) => isBasicSite(state.cards[i].name))
+  if (basic) return basic
   for (const n of plan.firstSites) { const id = ids.find((i) => state.cards[i].name === n); if (id) return id }
   return ids.find((i) => state.cards[i].name !== plan.anchor && !plan.wall.includes(state.cards[i].name)) ?? null
 }

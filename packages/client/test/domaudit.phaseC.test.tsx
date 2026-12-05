@@ -473,8 +473,11 @@ describe('C.1 in-play activated-abilities sweep — every non-Avatar card with a
       'Corpse Catapult:fling',
       // only offered while an enemy stands on the Manor (its `available` gate) → board-dependent, proven in D.11
       'The Manor at Daperyll Hill:feast',
+      // only offered while someone can be moved (their `available` gates) → board-dependent, proven in D.12 / D.13
+      'Wuthering Heights:gust',
+      'River Rapids:rapids',
     ])
-    expect(inconclusive, 'INCONCLUSIVE == exactly the 11 abilities proven in Phase D').toEqual(provenInPhaseD)
+    expect(inconclusive, 'INCONCLUSIVE == exactly the 13 abilities proven in Phase D').toEqual(provenInPhaseD)
   })
 })
 

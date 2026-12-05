@@ -57,6 +57,9 @@ import {
   planMulligan,
   planFirstSite,
   planWallActive,
+  curveMulligan,
+  humanFirstSite,
+  humanDrawPile,
 } from '@sorcery/shared'
 import { botAction, botNeedsToAct, forceAtlasDraw, botActionKey } from './bot'
 
@@ -82,6 +85,9 @@ export interface SearchConfig {
    *  bot, which balances spell/site draws by need. Off = the search's own behaviour (fine for aggressive
    *  spell decks like the Interrogator). A toggle for A/B testing. */
   proceduralDraws: boolean
+  /** draw like the user (`humanDrawPile`): a site while none is in hand and fewer than five are in play.
+   *  On unless false; takes precedence over proceduralDraws. */
+  humanDraws?: boolean
   /** multi-turn lookahead APPLIES only while the current turn is ≤ this (early game only). Set 0 to
    *  disable. */
   earlyPlanUntilTurn: number
@@ -783,13 +789,19 @@ function searchNode(state: GameState, me: PlayerId, cfg: SearchConfig, deadline:
 
 const ELS = ['air', 'earth', 'fire', 'water'] as const
 
-/** Hardcoded mulligan policy (returns the ≤3 hand-card ids to send back):
- *  1. any SPELL costing > 4 mana, or requiring > 3 of a single element's threshold — too greedy;
- *  2. if a spell we intend to keep needs an element NO site in hand can provide, also toss the
- *     "redundant" sites (those providing none of the elements our keepable spells need) to dig. */
+/** Mulligan policy (returns the ≤3 hand-card ids to send back): a deck with a game plan mulligans the way
+ *  its pilot does; every other deck mulligans for a curve, the way the user does (`curveMulligan`). */
 export function mulliganTargets(state: GameState, me: PlayerId): string[] {
   const plan = deckPlanFor(state, me)
   if (plan) return planMulligan(plan, state, me) // a deck with a game plan mulligans the way its pilot does
+  return curveMulligan(state, me)
+}
+
+/** the previous mulligan rule, kept for comparison runs:
+ *  1. any SPELL costing > 4 mana, or requiring > 3 of a single element's threshold — too greedy;
+ *  2. if a spell we intend to keep needs an element NO site in hand can provide, also toss the
+ *     "redundant" sites (those providing none of the elements our keepable spells need) to dig. */
+export function thresholdMulligan(state: GameState, me: PlayerId): string[] {
   const cards = state.players[me].hand.map((id) => ({ id, def: getCard(state.cards[id].name) }))
   const maxThr = (t: { air: number; earth: number; fire: number; water: number }) => Math.max(t.air, t.earth, t.fire, t.water)
   const spellScore = (d: { cost: number | null; thresholds: any }) => (d.cost ?? 0) + maxThr(d.thresholds)
@@ -1011,16 +1023,24 @@ function searchBotActionInner(state: GameState, me: PlayerId, cfg: SearchConfig)
   // OFF by default — the search's own behaviour (mostly drawing spells) is fine for aggressive decks like
   // the Interrogator. Flip cfg.proceduralDraws to compare.
   const p0 = state.prompts[0]
+  // the start-of-turn draw, the way the user draws: a site while none is in hand and fewer than five are
+  // in play, otherwise a spell (it covers the old "no site by the third turn" guarantee below)
+  if (cfg.humanDraws !== false && p0 && p0.kind === 'drawDeck' && actingSeatFor(state, p0.player) === me) {
+    const pile = humanDrawPile(state, me)
+    if (legal(state, me, { t: 'prompt', promptId: p0.id, choice: pile })) return { t: 'prompt', promptId: p0.id, choice: pile }
+  }
   if (cfg.proceduralDraws && p0 && p0.kind === 'drawDeck' && actingSeatFor(state, p0.player) === me) return botAction(view(), me)
   // Guarantee mana development: on the bot's 3rd turn with no site drawn yet, force an atlas draw
   // (overriding the search's usual preference for spells). See forceAtlasDraw.
   if (p0 && p0.kind === 'drawDeck' && actingSeatFor(state, p0.player) === me && forceAtlasDraw(state, me)) {
     return { t: 'prompt', promptId: p0.id, choice: 'atlas' }
   }
-  // A deck plan picks the forced first site itself (a utility site; its anchor waits to go in front).
+  // The forced first site: a plain site (the user's habit); a deck plan keeps its anchor for the front.
   if (p0 && p0.kind === 'firstSite' && actingSeatFor(state, p0.player) === me) {
     const plan = deckPlanFor(state, me)
-    const pick = plan ? planFirstSite(plan, state, (p0.data?.ids ?? []) as string[]) : null
+    const ids = (p0.data?.ids ?? []) as string[]
+    // no plan: the user's rule — a plain site under the Avatar, defensive sites kept for the front
+    const pick = plan ? planFirstSite(plan, state, ids) : humanFirstSite(state, ids, (n) => hostileSiteWeight(n) > 0)
     if (pick) return { t: 'prompt', promptId: p0.id, choice: pick }
   }
   // Hardcoded turn-2 opening: plant a held site directly in front of the avatar before searching.

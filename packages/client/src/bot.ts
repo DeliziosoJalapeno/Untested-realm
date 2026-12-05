@@ -53,6 +53,8 @@ import {
   hostileSiteWeight,
   deckPlanFor,
   planFirstSite,
+  humanFirstSite,
+  isBasicSite,
   planMulligan,
   maskChoices,
   imposterMaskOf,
@@ -416,6 +418,9 @@ function answerPrompt(state: GameState, me: PlayerId, prompt: any): Action {
       const plan = deckPlanFor(state, me)
       const planned = plan ? planFirstSite(plan, state, ids) : null
       if (planned) return answer(planned)
+      // the user's habit: a plain site under the Avatar, defensive sites kept for the front
+      const basic = humanFirstSite(state, ids, (n) => hostileSiteWeight(n) > 0)
+      if (basic && isBasicSite(state.cards[basic].name)) return answer(basic)
       const land = ids.find((id) => {
         const def = getCard(state.cards[id].name)
         const t = def.thresholds

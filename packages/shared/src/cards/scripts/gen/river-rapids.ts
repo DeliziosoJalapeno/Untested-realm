@@ -11,6 +11,8 @@ registerScript('River Rapids', {
     label: 'Push a minion along the Rivers',
     cost: {},
     oncePerTurn: true,
+    // offered only while a minion rides the connected Rivers (no empty activation)
+    available: (state, id) => { const self = state.sites[id]; return !!self && riverChain(state, self.x, self.y).some((s) => unitsAt(state, s.x, s.y).some((u) => !u.isAvatar)) },
     effect: (ctx) => {
       const self = ctx.state.sites[ctx.sourceId]
       if (!self) return

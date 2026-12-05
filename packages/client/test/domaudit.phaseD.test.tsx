@@ -539,6 +539,64 @@ describe('D.11 The Manor at Daperyll Hill feast', () => {
 })
 
 // =====================================================================================
+// D.12 / D.13 — Wuthering Heights gust and River Rapids rapids: board-dependent since Dec 2026, when
+//         both were gated (`available`) to be offered only while someone is there to move.
+// =====================================================================================
+describe('D.12 Wuthering Heights gust', () => {
+  it('with a minion on the heights, gust flies it to the chosen nearby site', () => {
+    const g = cleanBoard()
+    clearSites(g)
+    const wh = siteAt(g, 0, 'Wuthering Heights', 1, 1)
+    siteAt(g, 0, 'Spire', 2, 2)
+    const rider = usummon(g, 0, 'Sissi Marksmen', 1, 1)
+    expect(canActivate(g, 0, wh, 'gust'), 'gust activatable with a minion on the heights').toBeNull()
+
+    const h = new GameHarness(g).mount()
+    active = h
+    h.click(must(h.container, `[data-site="${wh}"]`, 'Wuthering Heights'))
+    h.rerender()
+    const btn = must(h.container, '[data-ability="gust"]', 'gust button') as HTMLButtonElement
+    expect(btn.disabled).toBe(false)
+    const drift0 = h.drifts.length
+    h.click(btn)
+    h.rerender()
+    h.click(must(h.container, `[data-unit="${rider}"]`, 'the rider'))
+    h.rerender()
+    h.click(must(h.container, '[data-sq="2,2"][data-clickable="1"]', 'landing square'))
+    h.rerender()
+    expect(h.drifts.length, 'gust accepted').toBe(drift0)
+    expect([g.units[rider].x, g.units[rider].y], 'the rider was flown to c3').toEqual([2, 2])
+  })
+})
+
+describe('D.13 River Rapids rapids', () => {
+  it('with a minion on the Rivers, rapids pushes it one step to the chosen site', () => {
+    const g = cleanBoard()
+    clearSites(g)
+    const rr = siteAt(g, 0, 'River Rapids', 1, 1)
+    siteAt(g, 0, 'Spire', 2, 1)
+    const boater = usummon(g, 0, 'Sissi Marksmen', 1, 1)
+    expect(canActivate(g, 0, rr, 'rapids'), 'rapids activatable with a minion on the Rivers').toBeNull()
+
+    const h = new GameHarness(g).mount()
+    active = h
+    h.click(must(h.container, `[data-site="${rr}"]`, 'River Rapids'))
+    h.rerender()
+    const btn = must(h.container, '[data-ability="rapids"]', 'rapids button') as HTMLButtonElement
+    expect(btn.disabled).toBe(false)
+    const drift0 = h.drifts.length
+    h.click(btn)
+    h.rerender()
+    h.click(must(h.container, `[data-unit="${boater}"]`, 'the boater'))
+    h.rerender()
+    h.click(must(h.container, '[data-sq="2,1"][data-clickable="1"]', 'push square'))
+    h.rerender()
+    expect(h.drifts.length, 'rapids accepted').toBe(drift0)
+    expect([g.units[boater].x, g.units[boater].y], 'the boater was pushed to c2').toEqual([2, 1])
+  })
+})
+
+// =====================================================================================
 // D — negative control for the Part-1 anchor via the DOM oracle (Love Potion).
 // Under the OLD avatar anchor the enemy on the bearer's FAR square is NOT "here", so the
 // client would highlight nothing and the engine would reject the charm. We prove that RED

@@ -1,10 +1,11 @@
-// The search bot's hardcoded mulligan policy:
+// The search bot's previous mulligan policy (thresholdMulligan; the bot now mulligans for a curve the way
+// the user does — curveMulligan, tested in packages/shared/test/bot.human.test.ts):
 //  1. toss spells costing > 4 mana or needing > 3 of one element's threshold;
 //  2. if a keepable spell needs an element NO site in hand provides, also toss the sites that
 //     provide none of the needed elements (dig for the ones you need). Capped at 3.
 import { describe, it, expect } from 'vitest'
 import { createGame, starterDecks, type GameState } from '@sorcery/shared'
-import { mulliganTargets } from '../src/bot_search'
+import { thresholdMulligan as mulliganTargets } from '../src/bot_search'
 
 function handOf(names: string[]): { g: GameState; id: (n: string) => string } {
   const g = createGame([starterDecks[0], starterDecks[1]], ['A', 'B'], 42, 0)
