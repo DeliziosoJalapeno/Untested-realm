@@ -678,7 +678,7 @@ registerCont('combat:defenders', (state, ctx: FightCtx, choice: DefendPick[]) =>
   if (chosen.length === 1) {
     const fear = lordOfFearAttacks(state, attacker)
     const attacked = ctx.targetUnitId ? state.units[ctx.targetUnitId] : undefined
-    const attackedStillInFight = !!attacked && attacked.x === loc.x && attacked.y === loc.y && attacked.region === loc.region
+    const attackedStillInFight = !!attacked && occupies(attacked, loc.x, loc.y, loc.region)
     if (fear && !attackedStillInFight) {
       pushLog(state, opponent(attacker.controller), 'Terror grips the lone defender — enemies of the Lord of Fear cannot defend alone.')
       chosen = []
@@ -689,6 +689,12 @@ registerCont('combat:defenders', (state, ctx: FightCtx, choice: DefendPick[]) =>
 
 type DefendPickNorm = { unitId: string; path?: Step[] }
 
+/** is `u` at the fight? By ANY of its parts, as the defend window judges it: an oversized defender covering
+ *  the fight square with a non-anchor part is already there, and must not be walked in by its anchor */
+function atFight(u: UnitState | undefined, loc: Step): boolean {
+  return !!u && occupies(u, loc.x, loc.y, loc.region)
+}
+
 /** Pass 1 and 2 of declaring defenders, from `chosen[from]` on. A defender walking to the fight stops at a
  *  step whose trigger asked something (Codex, Storyline: "each step is resolved one at a time") — and so
  *  does the declaration: the rest of that walk, the other defenders and the fight wait until it is
@@ -696,7 +702,7 @@ type DefendPickNorm = { unitId: string; path?: Step[] }
 function walkInDefenders(state: GameState, ctx: FightCtx, loc: Step, chosen: DefendPickNorm[], from: number): void {
   const attacker = state.units[ctx.attackerId]
   if (!attacker) return
-  const atLoc = (u: UnitState | undefined): boolean => !!u && u.x === loc.x && u.y === loc.y && u.region === loc.region
+  const atLoc = (u: UnitState | undefined): boolean => atFight(u, loc)
   const commit = (u: UnitState) => {
     tapUnit(state, u)
     // Defending IS an interaction — a Stealth minion (Midnight Rogue) reveals itself by blocking, so
@@ -753,10 +759,9 @@ function walkInDefenders(state: GameState, ctx: FightCtx, loc: Step, chosen: Def
 
 /** a defender that walked in: it defends if it got there, alive and able to */
 function arriveDefender(state: GameState, ctx: FightCtx, loc: Step, id: string, name: string): void {
-  const atLoc = (u: UnitState | undefined): boolean => !!u && u.x === loc.x && u.y === loc.y && u.region === loc.region
   const survivor = state.units[id]
   if (!survivor) { pushLog(state, null, `${name} never reaches the fight.`); return }
-  if (!atLoc(survivor)) return
+  if (!atFight(survivor, loc)) return
   // the arrived defender is now a combatant → exempt from AT-REST disablers (Basilisk/Gorgon) for the
   // fight. But a NON-at-rest disabler on the fight square (Cold Iron Rod on a Faerie, a Root Spider
   // burrowed below) disables it regardless, and a disabled unit can't defend — so it doesn't count
