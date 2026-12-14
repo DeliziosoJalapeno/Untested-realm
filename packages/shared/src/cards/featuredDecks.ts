@@ -820,6 +820,137 @@ export const featuredDecks: DeckList[] = [
       "Highland Clansmen": 1
     }
   },
+  // Aerator Siege (Sunday) (11 Dec 2026): Aerator Siege with stand-ins for only the nine ordered cards that may not arrive
+  // before Sunday's event. Spellbook: Amethyst Core → 2nd Palliburrie Bats, Witherwing Hero → 2nd Avenging Angel,
+  // The Hexham Haunts → Plumed Pegasus, Sphere of Animosity → 3rd Whirling Blades. Atlas: 2 Bottomless Pit → 2 Mountain
+  // Pass, Cloud City → 2nd Watchtower, Mirror Realm → 3rd Lone Tower, Darkest Dungeon → 3rd Gothic Tower.
+  {
+    "name": "Aerator Siege (Sunday)",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Torshammar Trinket": 1,
+      "Ring of Morrigan": 1,
+      "Highland Princess": 1,
+      "Blink": 1,
+      "Highland Falconer": 2,
+      "Lightning Bolt": 3,
+      "Magic Missiles": 3,
+      "Palliburrie Bats": 2,
+      "Skeleton Mage": 2,
+      "Toolbox": 3,
+      "Tooth Faeries": 2,
+      "Vampire Bats": 2,
+      "Sissi Marksmen": 3,
+      "The White Death": 1,
+      "Gibbous Nightgaunts": 3,
+      "Grapple Shot": 2,
+      "Phase Assassin": 3,
+      "Stygian Archers": 3,
+      "Sturmgeist": 2,
+      "Avenging Angel": 2,
+      "Bane of Aventis": 1,
+      "Char Omphalos": 1,
+      "Gyre Hippogriffs": 3,
+      "Rolling Boulder": 2,
+      "Skirmishers of Mu": 1,
+      "The Black Plague": 1,
+      "Daperyll Vampire": 2,
+      "Hounds of Ondaros": 1,
+      "Legion of Gall": 1,
+      "Whirling Blades": 3,
+      "Arcane Barrage": 1,
+      "Plumed Pegasus": 1
+    },
+    "atlas": {
+      "Dark Tower": 2,
+      "Free City": 1,
+      "Gothic Tower": 3,
+      "Lone Tower": 3,
+      "Mountain Peaks": 3,
+      "Old Mortimer's Den": 1,
+      "Open Mausoleum": 2,
+      "Perilous Bridge": 2,
+      "River Rapids": 2,
+      "The Manor at Daperyll Hill": 1,
+      "The Void": 1,
+      "Updraft Ridge": 3,
+      "Watchtower": 2,
+      "Wuthering Heights": 2,
+      "Mountain Pass": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Blink": 1,
+      "Disenchant": 1,
+      "Displace": 1,
+      "Lightning Bolt": 1,
+      "Grapple Shot": 1,
+      "Murder of Crows": 1,
+      "Raise Militia": 1,
+      "Arc Lightning": 1,
+      "Highland Clansmen": 1
+    }
+  },
+  // Fire Necromancer (Sunday backup) (11 Dec 2026): the Siege 5th Fire Necromancer without the cards not owned, as a
+  // backup for Sunday's event. Spellbook (61 → 60): Morgana le Fay, Blaze of Glory and Jihad out; a 3rd Barging Barghest
+  // and a 3rd Firebolts in. Atlas: 2 Court of Equity, 2 Mobbed Court, Garden of Eden, Temple of Moloch, Hellmouth and
+  // Mirror Realm → 2 Arid Desert, 2 Vast Desert, 2 Poisoned Well, Shifting Sands, Funeral Pyre. Collection unchanged.
+  {
+    "name": "Fire Necromancer (Sunday backup)",
+    "avatar": "Necromancer",
+    "spellbook": {
+      "Saracen Raiders": 3,
+      "Colicky Dragonettes": 3,
+      "Siege Giant": 3,
+      "Redcap Powries": 3,
+      "Barging Barghest": 3,
+      "Quarrelsome Kobolds": 3,
+      "War Horse": 3,
+      "Vile Imp": 4,
+      "Infiltrate": 2,
+      "Firebolts": 3,
+      "Torshammar Trinket": 3,
+      "Ring of Morrigan": 1,
+      "Toolbox": 3,
+      "Gift of the Serpent": 3,
+      "Snapjaw Raptor": 2,
+      "Redmane Hyena": 3,
+      "Sinterfee": 3,
+      "Clamor of Harpies": 3,
+      "Khamaseen Mummy": 1,
+      "Rolling Boulder": 3,
+      "Lava Flow": 1,
+      "Wild Fanatic": 4
+    },
+    "atlas": {
+      "Wuthering Heights": 2,
+      "Red Desert": 4,
+      "Sinkhole": 2,
+      "River of Blood": 3,
+      "Bureau of Occult Control": 2,
+      "Boulevard of Bones": 1,
+      "Rift Valley": 2,
+      "Active Volcano": 2,
+      "Remote Desert": 4,
+      "Arid Desert": 2,
+      "Vast Desert": 2,
+      "Poisoned Well": 2,
+      "Shifting Sands": 1,
+      "Funeral Pyre": 1
+    },
+    "collection": {
+      "Bury": 1,
+      "Dispel": 1,
+      "Minor Explosion": 1,
+      "Detonate": 1,
+      "Vandal Imp": 1,
+      "Flame Strike": 1,
+      "Gift of the Serpent": 1,
+      "Firebolts": 1,
+      "Boil": 1,
+      "Pit Vipers": 1
+    }
+  },
   // ── Siege at the Core 2026: the best-finishing list of each of the ten best-finishing avatars ──
   // 1st of 120, 9-1 — "Mono Fire Pathfinder - Siege at the Core 2026" by Moritz B, Siege at the Core 2026 Grand Contest (Zaventem, 5 Dec 2026)
   {
@@ -1510,7 +1641,7 @@ export const featuredDecks: DeckList[] = [
 ]
 
 /** Your builds: shown in the picker but kept out of the meta field that bot tests and self-play use. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Smoke Interrogator', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe', 'Aerator Sissi', 'Aerator Siege', 'Aerator Siege (Stand-ins)'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Smoke Interrogator', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe', 'Aerator Sissi', 'Aerator Siege', 'Aerator Siege (Stand-ins)', 'Aerator Siege (Sunday)', 'Fire Necromancer (Sunday backup)'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the Siege at the Core lists. */
 export const metaDecks: DeckList[] = featuredDecks.filter((d) => !OWN_BUILDS.has(d.name))

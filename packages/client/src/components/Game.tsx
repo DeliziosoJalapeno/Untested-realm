@@ -92,6 +92,7 @@ import { hasFaq, faqFor } from '../faq'
 import { CHAT_PHRASES } from '../chatPhrases'
 import { sfx, preloadSfx, type SfxKey } from '../sfx'
 import { getSetting, subscribeSettings } from '../settings'
+import DiceRoll from './DiceRoll'
 import SettingsModal from './SettingsModal'
 import { MatchupPanel, PostGameLog } from './MatchupPanel'
 import { fmtCoord as squareLabel, relabelCoords } from '../coords'
@@ -294,6 +295,11 @@ function chatPickerPos(btn: HTMLButtonElement | null): CSSProperties {
   const top = Math.max(8, Math.min(r.top, window.innerHeight - 360))
   return { position: 'fixed', left, top }
 }
+
+/** The roll for the first turn is shown once a game: this names the game it was last shown for (and whether
+ *  it is still on screen), so a hotseat hand-over, an undo back to the opening hand or a redraw does not
+ *  bring it back. */
+const openingRoll: { game: string | null; open: boolean } = { game: null, open: false }
 
 export default function Game({
   session,
@@ -1433,6 +1439,16 @@ function GameInner({
     : null
   const myPlayer = view.players[me]
   const opp = view.players[1 - me]
+  // the roll for the first turn, before the opening hand (see DiceRoll)
+  const [, redrawAfterRoll] = useState(0)
+  const rollGame = view.openingRoll ? `${session.kind}|${session.roomCode ?? ''}|${view.openingRoll.join('-')}|${view.players.map((p: any) => p.name).join('|')}` : null
+  if (view.phase === 'over') openingRoll.game = null
+  if (rollGame && openingRoll.game !== rollGame && view.phase === 'mulligan' && !isSpectator && !session.tutorial && !myPlayer.keptHand && getSetting('openingDiceRoll')) {
+    openingRoll.game = rollGame
+    openingRoll.open = true
+  }
+  const rolling = openingRoll.open && openingRoll.game === rollGame && view.phase === 'mulligan' && !isSpectator
+  const endOpeningRoll = () => { openingRoll.open = false; redrawAfterRoll((n) => n + 1) }
   const prompt = view.prompts[0] ?? null
   // Courtesan Thaïs can hand a seat's decisions to the other player for a turn
   const promptIsMine = !!prompt && actingSeatFor(st, prompt.player) === realSeat
@@ -4999,13 +5015,17 @@ function GameInner({
       )}
 
       {/* mulligan */}
-      {view.phase === 'mulligan' && !isSpectator && !myPlayer.keptHand && (
+      {rolling && view.openingRoll && (
+        <DiceRoll myRoll={view.openingRoll[me]} oppRoll={view.openingRoll[1 - me]} myName={myPlayer.name} oppName={opp.name}
+          second={session.kind !== 'hotseat'} bothThrow={session.kind === 'hotseat'} onDone={endOpeningRoll} />
+      )}
+      {view.phase === 'mulligan' && !isSpectator && !myPlayer.keptHand && !rolling && (
         <div className="mull-dim" aria-hidden="true" />
       )}
-      {view.phase === 'mulligan' && !isSpectator && !myPlayer.keptHand && (
+      {view.phase === 'mulligan' && !isSpectator && !myPlayer.keptHand && !rolling && (
         <div className={`modal mulligan ${myPlayer.hand.length > 6 ? 'crowded' : ''}`} style={mullPos ? { transform: `translate(calc(-50% + ${mullPos.x}px), calc(-50% + ${mullPos.y}px))` } : undefined}>
           <h3 className="draghandle" style={{ cursor: 'move', touchAction: 'none' }} onPointerDown={startMullDrag}>Opening hand — select up to 3 cards to return, or keep</h3>
-          <div className="mull-firstplayer">{view.firstPlayer === me ? '🥇 You go first this game (Player 1).' : '🥈 You go second this game (Player 2).'}</div>
+          <div className="mull-firstplayer">{view.firstPlayer === me ? '🥇 You go first this game (Player 1).' : '🥈 You go second this game (Player 2).'}{view.openingRoll ? ` You rolled ${view.openingRoll[me]}, ${opp.name} rolled ${view.openingRoll[1 - me]}.` : ''}</div>
           <div className="mull-oppstatus">{opp.keptHand ? `✓ ${opp.name} is ready — waiting on you.` : `⏳ ${opp.name} is still choosing their hand…`}</div>
           <div className="mullhand">
             {(() => {

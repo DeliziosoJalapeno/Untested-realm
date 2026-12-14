@@ -264,6 +264,9 @@ export interface GameState {
   activePlayer: PlayerId
   phase: Phase
   firstPlayer: PlayerId
+  /** the d20 each seat rolled for the first turn (higher goes first). Shown by the client's opening dice
+   *  roll; it follows from the seed and `firstPlayer` and decides nothing by itself. */
+  openingRoll?: [number, number]
   players: [PlayerState, PlayerState]
   /** all card instances by id */
   cards: Record<string, CardInstance>

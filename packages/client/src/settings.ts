@@ -47,6 +47,8 @@ export interface Settings {
   tableView: boolean
   /** a one-line "what you can do now" guide in the top bar on your turn */
   showGuide: boolean
+  /** roll a d20 against the opponent at the start of a game to see who goes first */
+  openingDiceRoll: boolean
 }
 
 const DEFAULTS: Settings = {
@@ -60,6 +62,7 @@ const DEFAULTS: Settings = {
   showBotTrail: true,
   tableView: true,
   showGuide: true,
+  openingDiceRoll: true,
 }
 
 const KEY = 'sorcery-settings'

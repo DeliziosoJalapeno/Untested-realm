@@ -127,6 +127,7 @@ export function viewFor(state: GameState, player: PlayerId | null, opts?: { reve
     activePlayer: state.activePlayer,
     phase: state.phase,
     firstPlayer: state.firstPlayer,
+    openingRoll: state.openingRoll,
     players,
     cards,
     units: state.units,

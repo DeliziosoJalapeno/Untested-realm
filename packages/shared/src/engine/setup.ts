@@ -10,6 +10,25 @@ import { noteAddedToEnd } from './knowledge'
 export const STARTING_HAND_SITES = 3
 export const STARTING_HAND_SPELLS = 3
 
+/** The two d20 results of the roll for the first turn: seat `firstPlayer` gets the higher one. A pure
+ *  function of the game's seed, so both players (and a replay) see the same two numbers, and it takes
+ *  nothing from the shuffle's random stream. */
+export function openingRollFor(seed: number, firstPlayer: PlayerId): [number, number] {
+  let h = (seed ^ 0x9e3779b9) >>> 0
+  const next = (): number => {
+    h = (h + 0x6d2b79f5) >>> 0
+    let t = Math.imul(h ^ (h >>> 15), 1 | h)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const a = 1 + Math.floor(next() * 20)
+  let b = 1 + Math.floor(next() * 19) // one of the 19 other faces: a tie would be rolled again
+  if (b >= a) b++
+  const high = Math.max(a, b)
+  const low = Math.min(a, b)
+  return firstPlayer === 0 ? [high, low] : [low, high]
+}
+
 export function createGame(
   decks: [DeckList, DeckList],
   names: [string, string],
@@ -25,6 +44,7 @@ export function createGame(
     activePlayer: firstPlayer,
     phase: 'mulligan',
     firstPlayer,
+    openingRoll: openingRollFor(seed, firstPlayer),
     players: [null as any, null as any],
     cards: {},
     units: {},

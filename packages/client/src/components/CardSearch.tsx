@@ -41,14 +41,18 @@ export interface CardSearchProps {
   /** render + control the "🎴 my cards only" checkbox. Omit `onMyCardsOnlyChange` to hide it. */
   myCardsOnly?: boolean
   onMyCardsOnlyChange?: (v: boolean) => void
+  /** the type filter to open on ('Avatar', 'Site', 'Spell'…); remount with a new `key` to apply another */
+  initialType?: string
+  /** deck builder: how many copies of a card the deck already holds, shown on the result as "×N in deck" */
+  inDeck?: (name: string) => number
 }
 
 /** The card search + filter grid shared by the deck builder and the collection page: text search,
  *  type / element / rarity selects, a mana-cost + threshold + mechanic-tag advanced panel, and a
  *  results grid. Clicking a result calls `onPick` (desktop) or `onHover` to inspect (mobile). */
-export default function CardSearch({ onPick, onHover, hovered, mobile, collection, showOwned, myCardsOnly, onMyCardsOnlyChange }: CardSearchProps) {
+export default function CardSearch({ onPick, onHover, hovered, mobile, collection, showOwned, myCardsOnly, onMyCardsOnlyChange, initialType, inDeck }: CardSearchProps) {
   const [query, setQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState<string>('')
+  const [typeFilter, setTypeFilter] = useState<string>(initialType ?? '')
   const [elemFilter, setElemFilter] = useState<string>('')
   const [rarityFilter, setRarityFilter] = useState<string>('')
   const [tagFilter, setTagFilter] = useState<Set<string>>(new Set())
@@ -204,16 +208,18 @@ export default function CardSearch({ onPick, onHover, hovered, mobile, collectio
       <div className="db-results">
         {results.map((c) => {
           const owned = showOwned && collection ? ownedCopies(collection, c.name) : 0
+          const held = inDeck?.(c.name) ?? 0
           return (
             <div
               key={c.name}
-              className={`db-card${mobile && hovered === c.name ? ' picked' : ''}`}
+              className={`db-card${mobile && hovered === c.name ? ' picked' : ''}${held > 0 ? ' in-deck' : ''}`}
               onMouseEnter={() => onHover?.(c.name)}
               onMouseLeave={mobile ? undefined : () => onHover?.(null)}
               // desktop: click adds. mobile: click INSPECTS (the parent shows Add in its preview).
               onClick={mobile ? () => onHover?.(c.name) : () => onPick(c)}
             >
               <CardImg name={c.name} className="db-thumb" />
+              {held > 0 && <span className="db-indeck" data-in-deck title={`${held} in this deck`}>×{held} in deck</span>}
               {showOwned
                 ? <span className={`badge ${owned > 0 ? 'owned' : 'unowned'}`}>{owned > 0 ? `×${owned}` : '＋'}</span>
                 : <span className={`badge ${cardSupport(c)}`}>{cardSupport(c) === 'unsupported' ? 'manual' : '✓'}</span>}

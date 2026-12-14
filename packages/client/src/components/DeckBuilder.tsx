@@ -22,6 +22,7 @@ import CardImg, { CardHover } from './CardImg'
 import DeckStats from './DeckStats'
 import PackagePicker from './PackagePicker'
 import CardSearch from './CardSearch'
+import DeckVisual, { type DeckZone } from './DeckVisual'
 import { cardsInSleeved, describeInUse, loadSleeved, setSleeved, subscribeSleeved } from '../paperDecks'
 
 // Roles shown in the deck-analysis coverage readout (label → tag). No warnings —
@@ -73,6 +74,18 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
   // deck (spellbook/atlas) or the deck's COLLECTION — the sideboard that "from
   // your collection" spells (Silver Bullet, Toolbox, Molten Maar…) fetch from.
   const [rightView, setRightView] = useState<'deck' | 'collection'>('deck')
+  // the big area: the deck laid out as cards, or the card pool to add from. A deck with nothing in it
+  // opens on the pool. `browse` is the type the pool was last opened on (its key remounts the search).
+  const [leftView, setLeftView] = useState<'deck' | 'cards'>(() => {
+    const d = decks[0]
+    return d && (d.avatar || Object.keys(d.spellbook).length || Object.keys(d.atlas).length) ? 'deck' : 'cards'
+  })
+  const [browse, setBrowse] = useState<{ type: string; n: number }>({ type: '', n: 0 })
+  function browseCards(type?: string) {
+    setRightView('deck') // what is picked there joins the main deck
+    if (type !== undefined) setBrowse((b) => ({ type, n: b.n + 1 }))
+    setLeftView('cards')
+  }
   const [showImport, setShowImport] = useState(false)
   const [importText, setImportText] = useState('')
   const [importUrl, setImportUrl] = useState('')
@@ -186,6 +199,7 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
       next.avatar = c.name
       // moving to/from a Magician-style avatar re-buckets the existing site pile
       setCurrent(normalizeZones(next))
+      if (browse.type === 'Avatar' && !mobile) setLeftView('deck') // came to change the avatar: back to the deck
       return
     }
     if (c.type === 'Site' && !sitesInSpellbook) next.atlas[c.name] = (next.atlas[c.name] ?? 0) + 1
@@ -197,6 +211,33 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
     const next = applyPackage(current, pkg)
     const total = (d: DeckList) => [d.spellbook, d.atlas, d.collection ?? {}].reduce((n, r) => n + Object.values(r).reduce((a, b) => a + b, 0), 0)
     setPkgUndo({ before: current, name: pkg.name, added: total(next) - total(current) })
+    setCurrent(next)
+  }
+
+  /** one more copy of a card already in a pile (the + under a card in the visual deck) */
+  function addTo(zone: DeckZone, name: string) {
+    const next = structuredClone(current)
+    const pile = zone === 'collection' ? (next.collection = { ...(next.collection ?? {}) }) : next[zone]
+    pile[name] = (pile[name] ?? 0) + 1
+    setCurrent(next)
+  }
+
+  /** move one copy between the main deck and the collection (dragged, or the ⬇ / ⬆ under a card) */
+  function moveCard(name: string, from: DeckZone, to: 'main' | 'collection') {
+    const def = findCard(name)
+    if ((to === 'collection') === (from === 'collection')) return
+    if (to === 'main' && def?.type === 'Avatar') return // the avatar slot is changed with "Change", not by a move
+    const next = structuredClone(current)
+    const src = from === 'collection' ? (next.collection = { ...(next.collection ?? {}) }) : next[from]
+    if (!src[name]) return
+    if (--src[name] <= 0) delete src[name]
+    if (to === 'collection') {
+      next.collection = { ...(next.collection ?? {}) }
+      next.collection[name] = (next.collection[name] ?? 0) + 1
+    } else {
+      const zone = def?.type === 'Site' && !sitesInSpellbook ? 'atlas' : 'spellbook'
+      next[zone][name] = (next[zone][name] ?? 0) + 1
+    }
     setCurrent(next)
   }
 
@@ -356,18 +397,50 @@ export default function DeckBuilder({ onBack }: { onBack: () => void }) {
       )}
 
       <div className="db-columns">
-        <CardSearch
-          onPick={addCard}
-          onHover={setHover}
-          hovered={hover}
-          mobile={mobile}
-          collection={collection}
-          myCardsOnly={collectionMode}
-          onMyCardsOnlyChange={(v) => {
-            setCollectionMode(v)
-            setCurrent({ ...current, fromCollection: v || undefined })
-          }}
-        />
+        <div className="db-left">
+          <div className="db-viewtabs" role="tablist">
+            <button type="button" role="tab" aria-selected={leftView === 'deck'} data-view="deck" className={leftView === 'deck' ? 'active' : ''} onClick={() => setLeftView('deck')}>
+              🃏 My deck <span>{spellCount + siteCount + collCount + (current.avatar ? 1 : 0)}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={leftView === 'cards'} data-view="cards" className={leftView === 'cards' ? 'active' : ''} onClick={() => setLeftView('cards')}>
+              🔎 Add cards
+            </button>
+            {leftView === 'cards' && <span className="db-viewhint">{mobile ? 'Tap a card to read it, then Add.' : `Click a card to add it to the ${rightView === 'collection' ? 'collection' : 'deck'}.`}</span>}
+          </div>
+          {/* both stay mounted, so the search keeps its filters while you look at the deck */}
+          <div style={leftView === 'deck' ? undefined : { display: 'none' }}>
+            <DeckVisual
+              deck={current}
+              sitesInSpellbook={sitesInSpellbook}
+              onAdd={addTo}
+              onRemove={removeCard}
+              onMove={moveCard}
+              onHover={setHover}
+              onArt={setArtPick}
+              onBrowse={browseCards}
+              inUse={(n) => { const uses = inUse.get(n); return uses ? describeInUse(uses) : null }}
+              mobile={mobile}
+              hovered={hover}
+            />
+          </div>
+          <div style={leftView === 'cards' ? undefined : { display: 'none' }}>
+            <CardSearch
+              key={browse.n}
+              initialType={browse.type}
+              inDeck={(n) => (current.avatar === n ? 1 : 0) + (current.spellbook[n] ?? 0) + (current.atlas[n] ?? 0) + (current.collection?.[n] ?? 0)}
+              onPick={addCard}
+              onHover={setHover}
+              hovered={hover}
+              mobile={mobile}
+              collection={collection}
+              myCardsOnly={collectionMode}
+              onMyCardsOnlyChange={(v) => {
+                setCollectionMode(v)
+                setCurrent({ ...current, fromCollection: v || undefined })
+              }}
+            />
+          </div>
+        </div>
 
         <div className="db-deck">
           <div className="db-tabs">

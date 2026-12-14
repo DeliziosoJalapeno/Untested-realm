@@ -50,6 +50,7 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const [mat, setMat] = useState<Playmat>(getSetting('playmat'))
   const [table3d, setTable3d] = useState<boolean>(getSetting('tableView'))
   const [guideOn, setGuideOn] = useState<boolean>(getSetting('showGuide'))
+  const [diceOn, setDiceOn] = useState<boolean>(getSetting('openingDiceRoll'))
   const [pace, setPace] = useState<TablePace>(getSetting('tablePace'))
   const [trail, setTrail] = useState(getSetting('showBotTrail'))
 
@@ -133,6 +134,15 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
             onChange={(e) => { setGuideOn(e.target.checked); setSetting('showGuide', e.target.checked) }}
           />
           <span>🧭 Show the guide (what you can do now)</span>
+        </label>
+        <label className="settings-row" title="At the start of a game, pick up a d20 and flick it across the table to see who goes first. Off: the game goes straight to your opening hand.">
+          <input
+            type="checkbox"
+            data-setting-dice
+            checked={diceOn}
+            onChange={(e) => { setDiceOn(e.target.checked); setSetting('openingDiceRoll', e.target.checked) }}
+          />
+          <span>🎲 Roll a die for the first turn</span>
         </label>
         <div className="settings-row settings-coords" title="What the realm sits on. The empty squares are printed on the mat as zones.">
           <span>🟩 Playmat</span>
