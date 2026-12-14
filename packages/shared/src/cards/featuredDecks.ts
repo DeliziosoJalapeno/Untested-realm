@@ -953,6 +953,76 @@ export const featuredDecks: DeckList[] = [
   },
   // ── Siege at the Core 2026: the best-finishing list of each of the ten best-finishing avatars ──
   // 1st of 120, 9-1 — "Mono Fire Pathfinder - Siege at the Core 2026" by Moritz B, Siege at the Core 2026 Grand Contest (Zaventem, 5 Dec 2026)
+  // Earth/Water Savior (Ward Ramp) (14 Dec 2026): Tanner H's public "Ward Ramp" Savior list from sorcerytcg.com
+  // (https://sorcerytcg.com/decks/cmjrynhik4jw56bfos2m9n77j, updated 19 Nov 2026), as published and without its
+  // maybeboard. Added as a practice opponent: a list like it beat Aerator Siege at Sunday's event.
+  {
+    "name": "Earth/Water Savior (Ward Ramp)",
+    "avatar": "Savior",
+    "spellbook": {
+      "Algor Omphalos": 1,
+      "Aquamarine Core": 1,
+      "Makeshift Barricade": 1,
+      "Mix Aqua": 1,
+      "Mix Terra": 1,
+      "Onyx Core": 1,
+      "Atlantean Fate": 1,
+      "Deliverance": 1,
+      "Divine Lance": 2,
+      "Earthquake": 1,
+      "Golden Dawn": 1,
+      "Harvest Festival": 2,
+      "Holy Nova": 3,
+      "Landmass": 2,
+      "Overflow": 2,
+      "Smite": 2,
+      "Tithe": 1,
+      "Albespine Pikemen": 2,
+      "Angel Ascendant": 2,
+      "Apostles of Thamariel": 1,
+      "Archangel Michael": 1,
+      "Archangel Raphael": 1,
+      "Arjaro Exorcist": 2,
+      "Doctor Demetrius": 1,
+      "Faith Incarnate": 2,
+      "Goat for Azazel": 1,
+      "Guardian Angel": 2,
+      "King of the Realm": 1,
+      "Lady Iseult": 1,
+      "Land Surveyor": 3,
+      "Malakhim": 2,
+      "Midland Army": 1,
+      "Paladins of Bazia": 2,
+      "Queen of Midland": 1,
+      "Sacred Stag": 2,
+      "Sawbones": 1,
+      "Seraphim": 2,
+      "Silver Valkyries": 1,
+      "Sir Ironside": 1,
+      "The Green Knight": 1,
+      "Wraetannis Titan": 2
+    },
+    "atlas": {
+      "Aqueduct": 3,
+      "Blessed Village": 4,
+      "Blessed Well": 4,
+      "Deep Sea": 3,
+      "Dome of Osiros": 1,
+      "Fertile Earth": 3,
+      "Forlorn Keep": 3,
+      "Hunter's Lodge": 2,
+      "Imperial Road": 2,
+      "Mount Ussar Sanctuary": 1,
+      "Pilgrim's Shrine": 2,
+      "Pillar of Zeiros": 1,
+      "The Empyrean": 1
+    },
+    "collection": {
+      "Eltham Townsfolk": 4,
+      "Penitent Knight": 3,
+      "Serava Townsfolk": 3
+    }
+  },
   {
     "name": "Fire Pathfinder (Siege 1st)",
     "avatar": "Pathfinder",
@@ -1640,8 +1710,8 @@ export const featuredDecks: DeckList[] = [
   },
 ]
 
-/** Your builds: shown in the picker but kept out of the meta field that bot tests and self-play use. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Smoke Interrogator', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe', 'Aerator Sissi', 'Aerator Siege', 'Aerator Siege (Stand-ins)', 'Aerator Siege (Sunday)', 'Fire Necromancer (Sunday backup)'])
+/** Your builds and practice opponents: shown in the picker but kept out of the meta field that bot tests and self-play use. */
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Smoke Interrogator', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe', 'Aerator Sissi', 'Aerator Siege', 'Aerator Siege (Stand-ins)', 'Aerator Siege (Sunday)', 'Fire Necromancer (Sunday backup)', 'Earth/Water Savior (Ward Ramp)'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the Siege at the Core lists. */
 export const metaDecks: DeckList[] = featuredDecks.filter((d) => !OWN_BUILDS.has(d.name))

@@ -264,6 +264,13 @@ function castTargetCombos(state: GameState, me: PlayerId, script: CardScript, ca
 
 /** flow entries that are caches or display state: they change on any action, even one that does nothing */
 const FLOW_NOISE = new Set(['disablerIndex', 'staticGrantIndex', 'areaReveal', 'manaBase'])
+/** Unit abilities with up-front targets that the search bot is offered as well. Without this the Thinking
+ *  computer could never use them (they are illegal without their targets), which for the Savior means playing
+ *  a Ward deck that never Wards. Kept to named abilities: each one widens the search tree, so add one only with
+ *  its own new-against-old test.
+ *   · 'save' — Savior: "(1) → Ward a minion that was summoned this turn" (at most a few targets a turn). */
+const SEARCHED_UNIT_TARGET_ABILITIES: ReadonlySet<string> = new Set(['save'])
+
 /** Everything an ability could visibly change, cheaply: used to drop activations that do nothing. */
 function boardSig(s: GameState, keepTap?: { id: string; tapped: boolean }): string {
   const tapped = (x: { id: string; tapped?: boolean }) => (keepTap && x.id === keepTap.id ? keepTap.tapped : !!x.tapped)
@@ -455,7 +462,8 @@ export function expandActions(state: GameState, player: PlayerId, opts?: { deadl
       // A site's or artifact's ability (Sinkhole's "destroy a nearby site") has no other route: it is never
       // legal without its targets, so it is always enumerated, measured from the source's own square the
       // way the engine measures it (abilityAnchor).
-      if ((ab as any).targets?.length && (opts?.abilityTargets || !unit)) {
+      // A few unit abilities are a deck's whole plan and are listed for the search too (see the set's comment).
+      if ((ab as any).targets?.length && (opts?.abilityTargets || !unit || SEARCHED_UNIT_TARGET_ABILITIES.has(ab.key))) {
         const anchor = unit ?? abilityAnchor(state, src.id, me)
         for (const combo of castTargetCombos(state, me, { targets: (ab as any).targets } as CardScript, anchor)) {
           if (combo.length) push({ t: 'activate', sourceId: src.id, ability: ab.key, targets: combo })
