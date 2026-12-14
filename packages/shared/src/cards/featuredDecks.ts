@@ -953,6 +953,145 @@ export const featuredDecks: DeckList[] = [
   },
   // ── Siege at the Core 2026: the best-finishing list of each of the ten best-finishing avatars ──
   // 1st of 120, 9-1 — "Mono Fire Pathfinder - Siege at the Core 2026" by Moritz B, Siege at the Core 2026 Grand Contest (Zaventem, 5 Dec 2026)
+  // Aerator Siege (Deep Snow) (14 Dec 2026): Aerator Siege with seven swaps, for review. From the São Paulo
+  // Interrogator list below: Research ×2 for Skirmishers of Mu and the 2nd Grapple Shot, Thundering Giant for
+  // Legion of Gall, Deep Snow ×2 for both Open Mausoleums. Against Ward decks (the Savior loss at Sunday's event):
+  // Accursed Tower ×2 for Free City and the 3rd Updraft Ridge. Collection unchanged.
+  {
+    "name": "Aerator Siege (Deep Snow)",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Amethyst Core": 1,
+      "Torshammar Trinket": 1,
+      "Ring of Morrigan": 1,
+      "Highland Princess": 1,
+      "Blink": 1,
+      "Highland Falconer": 2,
+      "Lightning Bolt": 3,
+      "Magic Missiles": 3,
+      "Palliburrie Bats": 1,
+      "Skeleton Mage": 2,
+      "Toolbox": 3,
+      "Tooth Faeries": 2,
+      "Vampire Bats": 2,
+      "Sissi Marksmen": 3,
+      "The White Death": 1,
+      "Gibbous Nightgaunts": 3,
+      "Grapple Shot": 1,
+      "Phase Assassin": 3,
+      "Sphere of Animosity": 1,
+      "Stygian Archers": 3,
+      "Sturmgeist": 2,
+      "The Hexham Haunts": 1,
+      "Avenging Angel": 1,
+      "Bane of Aventis": 1,
+      "Char Omphalos": 1,
+      "Gyre Hippogriffs": 3,
+      "Rolling Boulder": 2,
+      "The Black Plague": 1,
+      "Witherwing Hero": 1,
+      "Daperyll Vampire": 2,
+      "Hounds of Ondaros": 1,
+      "Whirling Blades": 2,
+      "Arcane Barrage": 1,
+      "Research": 2,
+      "Thundering Giant": 1
+    },
+    "atlas": {
+      "Bottomless Pit": 2,
+      "Cloud City": 1,
+      "Darkest Dungeon": 1,
+      "Dark Tower": 2,
+      "Gothic Tower": 2,
+      "Lone Tower": 2,
+      "Mirror Realm": 1,
+      "Mountain Peaks": 3,
+      "Old Mortimer's Den": 1,
+      "Perilous Bridge": 2,
+      "River Rapids": 2,
+      "The Manor at Daperyll Hill": 1,
+      "The Void": 1,
+      "Updraft Ridge": 2,
+      "Watchtower": 1,
+      "Wuthering Heights": 2,
+      "Deep Snow": 2,
+      "Accursed Tower": 2
+    },
+    "collection": {
+      "Zap!": 1,
+      "Blink": 1,
+      "Disenchant": 1,
+      "Displace": 1,
+      "Lightning Bolt": 1,
+      "Grapple Shot": 1,
+      "Murder of Crows": 1,
+      "Raise Militia": 1,
+      "Arc Lightning": 1,
+      "Highland Clansmen": 1
+    }
+  },
+  // Air Interrogator (São Paulo 11th) (14 Dec 2026): the Interrogator list that finished 11th of 60 at a tournament
+  // in São Paulo, as published ("Interrogatório GC São Paulo", https://sorcerytcg.com/decks/cmxnkspw4002e08l5vp46ew89).
+  // For comparison with Aerator Siege: bigger bodies, more Voidwalk, burn and card draw, trap sites, no artifact package.
+  {
+    "name": "Air Interrogator (São Paulo 11th)",
+    "avatar": "Interrogator",
+    "spellbook": {
+      "Toolbox": 2,
+      "Blink": 2,
+      "Chaos Twister": 2,
+      "Grapple Shot": 1,
+      "Lightning Bolt": 4,
+      "Magic Missiles": 4,
+      "Research": 2,
+      "When the Peaks Fell": 1,
+      "Whirling Blades": 2,
+      "Arctic Fox": 1,
+      "Bane of Aventis": 1,
+      "Daperyll Vampire": 3,
+      "Gibbous Nightgaunts": 3,
+      "Gyre Hippogriffs": 3,
+      "Headless Haunt": 3,
+      "Hounds of Ondaros": 2,
+      "Phase Assassin": 3,
+      "Renatus Trueblood": 2,
+      "Sissi Marksmen": 3,
+      "Skeleton Mage": 2,
+      "Sling Pixies": 2,
+      "Spectral Stalker": 4,
+      "Sturmgeist": 2,
+      "The White Death": 1,
+      "Thundering Giant": 2,
+      "Vril Revenant": 2,
+      "Witherwing Hero": 1
+    },
+    "atlas": {
+      "Avalanche": 2,
+      "Beacon": 3,
+      "City of Glass": 1,
+      "Dark Tower": 3,
+      "Deep Snow": 3,
+      "Gothic Tower": 4,
+      "Lone Tower": 3,
+      "Observatory": 2,
+      "Shrike Orchard": 2,
+      "Sinkhole": 2,
+      "Springstem Meadow": 3,
+      "Wuthering Heights": 2
+    },
+    "collection": {
+      "Arc Lightning": 1,
+      "Disenchant": 1,
+      "Displace": 1,
+      "Gift of the Raven": 1,
+      "Gossamer Ghost": 1,
+      "Grapple Shot": 1,
+      "Highgate Guide": 1,
+      "Rain of Arrows": 1,
+      "Screamer": 1,
+      "Zap!": 1
+    }
+  },
   // Earth/Water Savior (Ward Ramp) (14 Dec 2026): Tanner H's public "Ward Ramp" Savior list from sorcerytcg.com
   // (https://sorcerytcg.com/decks/cmjrynhik4jw56bfos2m9n77j, updated 19 Nov 2026), as published and without its
   // maybeboard. Added as a practice opponent: a list like it beat Aerator Siege at Sunday's event.
@@ -1711,7 +1850,7 @@ export const featuredDecks: DeckList[] = [
 ]
 
 /** Your builds and practice opponents: shown in the picker but kept out of the meta field that bot tests and self-play use. */
-export const OWN_BUILDS: ReadonlySet<string> = new Set(['Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Smoke Interrogator', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe', 'Aerator Sissi', 'Aerator Siege', 'Aerator Siege (Stand-ins)', 'Aerator Siege (Sunday)', 'Fire Necromancer (Sunday backup)', 'Earth/Water Savior (Ward Ramp)'])
+export const OWN_BUILDS: ReadonlySet<string> = new Set(['Back Line', 'Interrogator Reacharound', 'Interrogator Air/Fire (Hex USQ)', 'Smoke Interrogator', 'You Grab My A$$?! I Know Your Tricks!', 'IntExp', 'IntExp Fire Edges', 'IntExp Globe', 'Aerator Sissi', 'Aerator Siege', 'Aerator Siege (Stand-ins)', 'Aerator Siege (Sunday)', 'Fire Necromancer (Sunday backup)', 'Earth/Water Savior (Ward Ramp)', 'Aerator Siege (Deep Snow)', 'Air Interrogator (São Paulo 11th)'])
 
 /** The meta field that bot tests, deck gauntlets and self-play play against: the Siege at the Core lists. */
 export const metaDecks: DeckList[] = featuredDecks.filter((d) => !OWN_BUILDS.has(d.name))
