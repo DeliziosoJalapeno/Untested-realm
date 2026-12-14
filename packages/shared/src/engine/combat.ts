@@ -492,6 +492,9 @@ interface FightCtx {
   targetUnitId?: string
   siteId?: string
   defenderIds: string[]
+  /** where the fight happens (openDefendWindow): the square the attacker shares with its target. For an
+   *  OVERSIZED attacker this isn't its anchor, so the defenders' pick must not re-derive it from the anchor */
+  fightLoc?: Step
   targetStays: boolean
   stage: 'strikeFirst' | 'normal'
   /** striker id → damage split among enemy unit ids (sums to the striker's power) */
@@ -601,6 +604,7 @@ function openDefendWindow(state: GameState, attacker: UnitState, target: { unitI
     targetUnitId: target.unitId,
     siteId: target.siteId,
     defenderIds: [],
+    fightLoc: loc,
     targetStays: true,
     stage: 'strikeFirst',
     allocations: {},
@@ -659,7 +663,10 @@ function validDeclaredDefendPath(state: GameState, unit: UnitState, path: Step[]
 registerCont('combat:defenders', (state, ctx: FightCtx, choice: DefendPick[]) => {
   const attacker = state.units[ctx.attackerId]
   if (!attacker) return
-  const loc: Step = { x: attacker.x, y: attacker.y, region: attacker.region }
+  // the square the defend window measured eligibility from, not the attacker's anchor: an oversized
+  // attacker engaging on a non-anchor part would otherwise send in-place defenders off to its anchor
+  // (or drop a "can't move to defend" one) and the fight would go undefended
+  const loc: Step = ctx.fightLoc ?? { x: attacker.x, y: attacker.y, region: attacker.region }
   // normalize: a bare id becomes an auto-path pick
   let chosen: { unitId: string; path?: Step[] }[] = (Array.isArray(choice) ? choice : [])
     .map((c) => (typeof c === 'string' ? { unitId: c } : c))
