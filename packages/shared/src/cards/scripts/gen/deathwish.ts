@@ -6,7 +6,7 @@ import { pushLog } from '../../../engine/effects'
 registerScript('Deathwish', {
   onCast: (ctx) => {
     for (const u of Object.values(ctx.state.units)) {
-      if (!u.isAvatar) continue
+      if (!u.isAvatar || ctx.shields(u.id)) continue // a Protected Avatar can't be made to lose life
       const currentMax = u.counters?.maxLife ?? getCard(u.name).life ?? 20
       const newMax = Math.floor(currentMax / 2)
       u.counters = { ...u.counters, maxLife: newMax }

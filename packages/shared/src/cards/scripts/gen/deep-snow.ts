@@ -24,7 +24,7 @@ registerScript('Deep Snow', trapScript({
       const target = typeof id === 'string' ? ctx.state.sites[id] : undefined
       if (!target) return
       for (const u of unitsAt(ctx.state, target.x, target.y)) {
-        if (u.isAvatar || u.region === 'void') continue
+        if (u.isAvatar || u.region === 'void' || ctx.shields(u.id)) continue // Protected from sites
         tapUnit(ctx.state, u) // through the tap hook (False Idol)
         u.counters = { ...u.counters, skipUntap: 1 }
       }

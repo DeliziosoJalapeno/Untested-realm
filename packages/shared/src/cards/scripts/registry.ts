@@ -120,6 +120,8 @@ export interface EffectAPI {
    *  — the source is a Magic, site, artifact or aura)? Logs it. Scripts that edit a unit directly (killUnit,
    *  a pushed modifier, `silenced`) instead of through this API skip the unit when it returns true. */
   shields(unitId: string): boolean
+  /** the same test without the log — for filtering a candidate list before the player picks */
+  protects(unitId: string): boolean
   /** flood a site (permanent unless duration given) */
   floodSite(siteId: string, duration?: 'endOfTurn'): void
   /** send an artifact in play to its owner's cemetery ("break") */
@@ -235,6 +237,9 @@ export interface CardScript {
   abilities?: AbilityDef[]
   /** start/end of controller's turn triggers */
   startOfTurn?: (ctx: EffectAPI) => void
+  /** a delayed "at the start of your next turn" trigger this card's effect scheduled (scheduleNextTurnStart).
+   *  It belongs to the effect, not the card, so it fires wherever the card now is */
+  delayedStart?: (ctx: EffectAPI, data: Record<string, unknown>) => void
   endOfTurn?: (ctx: EffectAPI) => void
   /** end of EVERY turn (either player's) */
   endOfEveryTurn?: (ctx: EffectAPI) => void

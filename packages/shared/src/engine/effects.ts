@@ -25,6 +25,18 @@ export function opponent(p: PlayerId): PlayerId {
   return (1 - p) as PlayerId
 }
 
+/** one delayed "at the start of your next turn" trigger (Dream-Quest), run by beginTurn through the card's
+ *  `delayedStart` hook */
+export type DelayedStart = { id: string; player: PlayerId; turn: number; name: string; data: Record<string, unknown> }
+
+/** schedule card `name`'s delayedStart for the start of `player`'s next turn. The trigger belongs to the
+ *  effect, not to the card: it fires even if the card has left the cemetery (banished, a copy, a borrowed cast) */
+export function scheduleNextTurnStart(state: GameState, player: PlayerId, name: string, data: Record<string, unknown>): void {
+  state.flow = state.flow ?? {}
+  const list = (state.flow.delayedStarts ?? []) as DelayedStart[]
+  state.flow.delayedStarts = [...list, { id: `ds${state.nextId++}`, player, turn: state.turn, name, data }]
+}
+
 // ---- area-damage reveal (a numbered grid shown to BOTH players after a multi-location
 //      damage spell resolves, then fades). Accumulated in state.flow.areaReveal so it syncs
 //      to both seats via the view; the client animates it when `seq` changes. ----
@@ -2646,19 +2658,30 @@ function askTriggerOrder(state: GameState, hook: string, listeners: TriggerListe
       acting,
       idle: own.filter((l) => !acting.includes(l)),
       args,
+      castEntering: state.flow?.castEntering,
     },
   })
   return true
 }
 
-registerCont('trigger:order', (state, c: { hook: string; others: TriggerListener[]; acting: TriggerListener[]; idle: TriggerListener[]; args: any[] }, choice) => {
+registerCont('trigger:order', (state, c: { hook: string; others: TriggerListener[]; acting: TriggerListener[]; idle: TriggerListener[]; args: any[]; castEntering?: string }, choice) => {
   const order: number[] = []
   if (Array.isArray(choice)) for (const v of choice) if (Number.isInteger(v) && v >= 0 && v < c.acting.length && !order.includes(v)) order.push(v)
   for (let i = 0; i < c.acting.length; i++) if (!order.includes(i)) order.push(i)
   // the non-active player's resolve first, then the active player's in their order (idle ones after)
   const args = c.args.map((a) => (a && typeof a === 'object' && typeof a.id === 'string' && 'carrying' in a && state.units[a.id]) || a)
-  runTriggers(state, c.hook, [...c.others, ...order.map((i) => c.acting[i]), ...c.idle], args)
+  withCastEntering(state, c.castEntering, () => runTriggers(state, c.hook, [...c.others, ...order.map((i) => c.acting[i]), ...c.idle], args))
 })
+
+/** Run deferred event triggers with the event's cast-entry marker back in place. A minion CAST into the realm
+ *  is marked (flow.castEntering) only while its entry event fires: triggers that wait behind a question (an
+ *  order prompt, an earlier trigger's prompt) must still see it was cast (Sylvan Splendor, Lucid Dreamers). */
+function withCastEntering(state: GameState, castEntering: string | undefined, run: () => void): void {
+  state.flow = state.flow ?? {}
+  const prev = state.flow.castEntering
+  state.flow.castEntering = castEntering
+  try { run() } finally { state.flow.castEntering = prev }
+}
 
 type TriggerListener = { id: string; name: string; controller: PlayerId; fallen?: boolean }
 
@@ -2677,7 +2700,7 @@ function runTriggers(state: GameState, hook: string, listeners: TriggerListener[
     fn(makeCtx(state, l.id, l.controller, []), ...args)
     if (state.prompts.length > asked && i < listeners.length - 1) {
       state.flow = state.flow ?? {}
-      state.flow.pendingTriggers = [{ hook, listeners: listeners.slice(i + 1), args }, ...((state.flow.pendingTriggers as unknown[] | undefined) ?? [])]
+      state.flow.pendingTriggers = [{ hook, listeners: listeners.slice(i + 1), args, castEntering: state.flow.castEntering }, ...((state.flow.pendingTriggers as unknown[] | undefined) ?? [])]
       return
     }
   }
@@ -2686,10 +2709,10 @@ function runTriggers(state: GameState, hook: string, listeners: TriggerListener[
 /** the next parked group of event triggers (see runTriggers). A unit passed to the event is re-read
  *  from the board, in case it changed while the earlier trigger resolved. */
 function runPendingTriggers(state: GameState): void {
-  const group = (state.flow?.pendingTriggers as { hook: string; listeners: TriggerListener[]; args: any[] }[] | undefined)?.shift()
+  const group = (state.flow?.pendingTriggers as { hook: string; listeners: TriggerListener[]; args: any[]; castEntering?: string }[] | undefined)?.shift()
   if (!group) return
   const args = group.args.map((a) => (a && typeof a === 'object' && typeof a.id === 'string' && 'carrying' in a && state.units[a.id]) || a)
-  runTriggers(state, group.hook, group.listeners, args)
+  withCastEntering(state, group.castEntering, () => runTriggers(state, group.hook, group.listeners, args))
 }
 
 /** a unit entered the realm by any means */
@@ -3257,6 +3280,9 @@ export function emitUnitMoved(state: GameState, unit: UnitState, from: { x: numb
   // `final` is false ONLY for an intermediate step of a multi-step walk — so triggers that fire
   // when a unit STOPS on a square (Vaults of Zul, Flame of the First Ones) can ignore pass-throughs.
   // Teleports, forced relocations, and summons emit with final=true (the unit comes to rest there).
+  // A unit at rest is silenced (or freed) by the silencers around it NOW: Shield Maidens that step beside a
+  // Sister Stefánia and fight there have no reduction for that fight's strikes.
+  if (final) refreshStaticSilence(state)
   emitEvent(state, 'onUnitEntersSquare', unit, from, via, final)
 }
 
@@ -3685,6 +3711,30 @@ function settleRealmFootprints(state: GameState): void {
   }
 }
 
+/** Continuous silencing statics (Bower of Bliss, Sisters of Silence, Sister Stefánia): units hushed by a
+ *  silencesUnit hook carry a marker so the hush lifts when the silencer leaves. Run by checkStateBased, and
+ *  whenever a unit comes to rest (emitUnitMoved) so a minion that walks into or out of a silencer's reach is
+ *  judged by it at once — before the strikes of the fight it moved into, not after the action. */
+export function refreshStaticSilence(state: GameState): void {
+  const silencers = silencerSources(state)
+  const unitSilencerHush = settleUnitSilencers(state, silencers)
+  // silencing units first, so the others are judged against their settled state
+  const order = [...silencers.units, ...Object.values(state.units).filter((u) => !unitSilencerHush.has(u.id))]
+  for (const u of order) {
+    if (u.isAvatar) continue
+    // a unit that "can't be silenced" (Monks of Kobalsa, Bedrock, an Onslaught'd ally…) — a silencing
+    // static (Root Spider, Bower of Bliss, Sisters of Silence) simply doesn't touch it.
+    const hush = (unitSilencerHush.get(u.id) ?? (hushedByStatic(state, u, silencers) && !silenceImmune(state, u))) || silencedByOwnShield(state, u)
+    if (hush && !u.silenced) {
+      u.silenced = true
+      u.counters = { ...u.counters, hushed: 1 }
+    } else if (!hush && u.counters?.hushed) {
+      u.silenced = undefined
+      delete u.counters.hushed
+    }
+  }
+}
+
 export function checkStateBased(state: GameState): void {
   reconcileAuraFloods(state)
   if (state.phase === 'over') return
@@ -3745,26 +3795,7 @@ export function checkStateBased(state: GameState): void {
   // common board (vanilla minions + self-conditional cards) costs O(1). Same gen-stamp + full-scan
   // fallback as disablerIndex; self-only granters are excluded (applied via direct self-eval).
   state.flow.staticGrantIndex = buildStaticGrantIndex(state)
-  // continuous silencing statics (Bower of Bliss, Sisters of Silence): units
-  // hushed by a silencesUnit hook carry a marker so the hush lifts when the
-  // silencer leaves
-  const silencers = silencerSources(state)
-  const unitSilencerHush = settleUnitSilencers(state, silencers)
-  // silencing units first, so the others are judged against their settled state
-  const order = [...silencers.units, ...Object.values(state.units).filter((u) => !unitSilencerHush.has(u.id))]
-  for (const u of order) {
-    if (u.isAvatar) continue
-    // a unit that "can't be silenced" (Monks of Kobalsa, Bedrock, an Onslaught'd ally…) — a silencing
-    // static (Root Spider, Bower of Bliss, Sisters of Silence) simply doesn't touch it.
-    const hush = (unitSilencerHush.get(u.id) ?? (hushedByStatic(state, u, silencers) && !silenceImmune(state, u))) || silencedByOwnShield(state, u)
-    if (hush && !u.silenced) {
-      u.silenced = true
-      u.counters = { ...u.counters, hushed: 1 }
-    } else if (!hush && u.counters?.hushed) {
-      u.silenced = undefined
-      delete u.counters.hushed
-    }
-  }
+  refreshStaticSilence(state)
   // Land Deed: "Bearer has 'You control this site.'" is an ongoing ability (Codex, Ordering Ongoing
   // Effects: applied in the Control layer) — the bearer's controller holds the site as soon as the
   // bearer is on it, not at the next turn boundary (FAQ: a site gained mid-turn gives mana at once).
@@ -4731,9 +4762,11 @@ export function makeCtx(
     },
     banish: (unitId) => { if (!shielded(unitId)) banishUnit(state, unitId) },
     bounce: (unitId) => { if (!shielded(unitId)) bounceUnit(state, unitId) },
-    heal: (unitId, n) => healUnit(state, unitId, n),
-    gainLife: (p, n) => gainLife(state, p, n),
-    loseLife: (p, n) => loseLife(state, p, n),
+    // Protected from X: X can't affect the healing a Protected unit receives, nor make a Protected Avatar
+    // gain or lose life (codex)
+    heal: (unitId, n) => { if (!shielded(unitId)) healUnit(state, unitId, n) },
+    gainLife: (p, n) => { if (!shielded(state.players[p].avatarUnitId)) gainLife(state, p, n) },
+    loseLife: (p, n) => { if (!shielded(state.players[p].avatarUnitId)) loseLife(state, p, n) },
     draw: (p, deck, n) => drawCards(state, p, deck, n ?? 1),
     // "draw a card"/"draw N cards": player chooses spellbook-or-atlas per card (see askDrawCard)
     drawCard: (p, n) => askDrawCard(state, p, n ?? 1),
@@ -4797,6 +4830,7 @@ export function makeCtx(
       }
     },
     shields: shielded,
+    protects: (unitId) => { const u = state.units[unitId]; return !!u && protectedFromSource(state, u, sourceKind) },
     floodSite: (siteId, duration) => {
       const site = state.sites[siteId]
       if (!site || site.isRubble) return

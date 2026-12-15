@@ -11,6 +11,7 @@ registerScript('Blasphemy', {
       if (u.isAvatar) continue
       const site = u.region === 'void' ? undefined : siteAt(ctx.state, u.x, u.y)
       if (site) ctx.dealDamage({ site: site.id }, 1)
+      if (ctx.shields(u.id)) continue // Protected from Magic: the spell can't tap it
       tapUnit(ctx.state, u)
       u.counters = { ...u.counters, skipUntap: 1 }
     }

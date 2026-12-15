@@ -11,6 +11,7 @@ registerScript('Chains of Prometheus', {
     const max = Math.max(...scored.map((x) => x.s))
     const strongest = scored.filter((x) => x.s === max).map((x) => x.u)
     if (strongest.length === 1) {
+      if (ctx.shields(strongest[0].id)) return // Protected from artifacts: the Chains can't tap it, and nothing happens
       tapUnit(ctx.state, strongest[0])
       pushLog(ctx.state, player, `The Chains of Prometheus bind ${strongest[0].name}.`)
       return
@@ -22,7 +23,7 @@ registerScript('Chains of Prometheus', {
     bind: (ctx, _c, choice) => {
       const id = Array.isArray(choice) ? choice[0] : choice
       const u = typeof id === 'string' ? ctx.state.units[id] : null
-      if (u) { tapUnit(ctx.state, u); pushLog(ctx.state, u.controller, `The Chains of Prometheus bind ${u.name}.`) }
+      if (u && !ctx.shields(u.id)) { tapUnit(ctx.state, u); pushLog(ctx.state, u.controller, `The Chains of Prometheus bind ${u.name}.`) }
     },
   },
 })

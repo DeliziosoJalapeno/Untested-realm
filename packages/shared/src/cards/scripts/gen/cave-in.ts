@@ -17,7 +17,7 @@ registerScript('Cave-In', {
     if (!('site' in t)) return
     const site = ctx.state.sites[t.site]
     if (!site) return
-    burrowOccupantsAt(ctx.state, site.x, site.y)
+    burrowOccupantsAt(ctx.state, site.x, site.y, (u) => ctx.shields(u.id)) // a Protected minion stays up
     pushLog(ctx.state, ctx.controller, 'The earth swallows everything!')
     checkStateBased(ctx.state)
   },

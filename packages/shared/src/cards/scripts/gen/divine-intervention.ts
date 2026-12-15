@@ -6,7 +6,7 @@ import { pushLog } from '../../../engine/effects'
 registerScript('Divine Intervention', {
   onCast: (ctx) => {
     const avatar = Object.values(ctx.state.units).find((u) => u.isAvatar && u.controller === ctx.controller)
-    if (!avatar) return
+    if (!avatar || ctx.shields(avatar.id)) return // a Protected Avatar's life can't be changed by Magic
     avatar.deathsDoor = false
     avatar.doorTurn = undefined
     avatar.life = 1

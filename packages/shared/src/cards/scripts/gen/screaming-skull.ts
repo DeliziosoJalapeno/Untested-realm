@@ -6,7 +6,7 @@ registerScript('Screaming Skull', {
   onAttackKill: (ctx) => {
     const art = ctx.state.artifacts[ctx.sourceId]
     const bearer = art?.carriedBy ? ctx.state.units[art.carriedBy] : null
-    if (bearer) {
+    if (bearer && !ctx.shields(bearer.id)) { // Protected from artifacts (Humming Hummocks): no untap from it
       untapUnit(ctx.state, bearer)
       pushLog(ctx.state, ctx.controller, `The Screaming Skull howls — ${bearer.name} fights on!`)
     }

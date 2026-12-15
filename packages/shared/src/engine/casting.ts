@@ -966,9 +966,11 @@ function validateTargetCore(
       if (refuses && !abilitiesOff(state, unit) && refuses(state, unit.id, source!)) return `${unit.name} can't be targeted by ${source}.`
       // targeting sanctuaries (Varmint Warrens: Beasts here can't be targeted by enemies)
       if (sanctuaryShields(state, unit, player)) return `${unit.name} is protected there.`
-      // Protected from this source (Humming Hummocks; Protected from sites: Key to the City, Highgate Guide)
-      if (source && protectedFromSource(state, unit, sourceKindOfName(source))) return `${unit.name} is protected from ${source}.`
     }
+    // Protected from this source (Humming Hummocks; Protected from sites: Key to the City, Highgate Guide).
+    // Targeted or not: X can't move, modify or impede it (codex: Protected from X), so an untargeted pick
+    // ("lure an adjacent minion", Innsmouth Dock) can't choose it either
+    if (source && protectedFromSource(state, unit, sourceKindOfName(source))) return `${unit.name} is protected from ${source}.`
     if (spec.where && spec.where !== 'anywhere') {
       // measured to EVERY square the target occupies: an oversized / multi-square body (a 2x2, an
       // animated aura or wall) is adjacent/nearby anything adjacent/nearby any of its parts

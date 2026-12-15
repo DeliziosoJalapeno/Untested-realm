@@ -18,7 +18,7 @@ registerScript('Stormy Seas', {
     const site = ctx.state.sites[t.site]
     if (!site) return
     // minions (via trySubmerge, cargo included) and every artifact here, carried or not
-    submergeOccupantsAt(ctx.state, site.x, site.y, ctx.controller)
+    submergeOccupantsAt(ctx.state, site.x, site.y, ctx.controller, (u) => ctx.shields(u.id)) // a Protected minion stays up
     pushLog(ctx.state, ctx.controller, 'The seas swallow everything!')
     checkStateBased(ctx.state)
   },

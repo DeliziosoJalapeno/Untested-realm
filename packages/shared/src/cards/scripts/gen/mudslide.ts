@@ -23,6 +23,7 @@ registerScript('Mudslide', {
         // slides onto another site; with the void beside it, it stays put.
         if (!siteAt(ctx.state, u.x + dx, u.y)) continue
         if (moveProtected(ctx.state, u, ctx.controller)) continue // "can't be moved by force"
+        if (ctx.shields(u.id)) continue // Protected from sites: the slide can't move it
         const from = { x: u.x, y: u.y, region: u.region }
         u.x += dx
         emitUnitMoved(ctx.state, u, from) // a forced slide "enters" its new square — fire on-enter triggers

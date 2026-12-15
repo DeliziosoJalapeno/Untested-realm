@@ -11,6 +11,7 @@ registerScript('Dodge Roll', {
   responseOnly: true,
   onUnitAttacked: (ctx, target) => {
     if (target.controller !== ctx.controller) return
+    if (ctx.protects(target.id)) return // Protected from Magic: the spell can't move it
     if (!canRespond(ctx, ctx.sourceId)) return
     ctx.ask(
       { kind: 'yesNo', title: `${target.name} is attacked — cast Dodge Roll?`, player: ctx.controller },

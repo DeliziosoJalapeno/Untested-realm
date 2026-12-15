@@ -45,10 +45,11 @@ describe('Legion of Gall: banish-from-collection shows the collection as a grid'
     expect(p.data.fromCollection).toBe(true) // renders as the collection grid, not free text
     expect([...p.data.names].sort()).toEqual(['Drown', 'Fireball', 'Giant Shark'])
     answer(g, 'Fireball')
-    expect([...(g.prompts[0] as any).data.names].sort()).toEqual(['Drown', 'Giant Shark']) // banished one drops out
+    expect([...(g.prompts[0] as any).data.names].sort()).toEqual(['Drown', 'Fireball', 'Giant Shark']) // one Fireball banished, the other is still there
     answer(g, 'Giant Shark')
     answer(g, 'Drown')
-    expect(g.prompts.length).toBe(0) // nothing left → done
+    expect(g.prompts.length).toBe(0) // three cards banished → done
+    expect(g.players[0].collection.Fireball).toBe(1)
     expect([...(g.flow as any).collectionBans[0]].sort()).toEqual(['Drown', 'Fireball', 'Giant Shark'])
   })
 })

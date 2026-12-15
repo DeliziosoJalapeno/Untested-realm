@@ -20,7 +20,7 @@ export function surfaceAndRaiseSkeletons(terrain: 'land' | 'water'): CardScript 
       if (!('site' in t)) return
       const site = ctx.state.sites[t.site]
       if (!site) return
-      for (const u of unitsAt(ctx.state, site.x, site.y, sub)) u.region = 'surface'
+      for (const u of unitsAt(ctx.state, site.x, site.y, sub)) if (!ctx.shields(u.id)) u.region = 'surface' // Protected: not moved
       for (const a of Object.values(ctx.state.artifacts)) {
         if (a.x === site.x && a.y === site.y && a.region === sub) a.region = 'surface'
       }

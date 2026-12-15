@@ -40,10 +40,28 @@ describe('Legion of Gall banishes cards from the collection pool', () => {
     getScript('Legion of Gall')!.genesis!(makeCtx(g, legion.id, 0, []))
     answer(g, 'yours')          // raid your own collection
     answer(g, 'Bone Jumble')    // banish #1
-    answer(g, 'Lash')           // banish #2 (then nothing left → resolves)
+    answer(g, 'Lash')           // banish #2
+    expect(g.prompts.length, 'a Bone Jumble copy is left, so a third card can go').toBe(1)
+    answer(g, 'Bone Jumble')    // banish #3: the other copy
 
-    expect(g.flow?.collectionBans?.[0]).toEqual(expect.arrayContaining(['Bone Jumble', 'Lash']))
-    expect(collectionNames(g, 0), 'the fetch pool is now empty — both were banished').toEqual([])
+    expect(g.flow?.collectionBans?.[0]).toEqual(['Bone Jumble', 'Lash', 'Bone Jumble'])
+    expect(collectionNames(g, 0), 'the fetch pool is now empty — all three cards were banished').toEqual([])
+  })
+
+  it('each banished card is ONE copy: banishing a name once leaves its other copies', () => {
+    const g = newGame() as GameState; keepBoth(g)
+    g.players[1].collection = { 'Bone Jumble': 3, 'Lash': 1, 'Fireball': 1 }
+    const legion = summonCard(g, 0, 'Legion of Gall', 2, 2); legion.enteredTurn = -1
+
+    getScript('Legion of Gall')!.genesis!(makeCtx(g, legion.id, 0, []))
+    answer(g, "your opponent's")
+    answer(g, 'Bone Jumble')
+    answer(g, 'Lash')
+    answer(g, 'Fireball')
+
+    expect(g.prompts.length, 'three cards banished, done').toBe(0)
+    expect(g.players[1].collection['Bone Jumble'], 'two Bone Jumbles are left').toBe(2)
+    expect(collectionNames(g, 1)).toEqual(['Bone Jumble'])
   })
 })
 

@@ -15,11 +15,18 @@
 //        artifact.counters.asleep suppressing casting in resolveCaster().
 //   Until that engine work lands, only minion spellcasters are covered.
 import { describe, it, expect } from 'vitest'
-import { newGame, keepBoth, summonCard, placeSite, castMagic, waiveThreshold, answer } from './helpers'
+import { newGame, keepBoth, summonCard, placeSite, castMagic, waiveThreshold, answer, act, settlePrompts } from './helpers'
 import { validateTarget } from '../src/engine/casting'
-import { getScript, makeCtx } from '../src'
+import { getScript } from '../src'
 import type { GameState } from '../src'
 import '../src/cards/scripts/index'
+
+/** end player 0's turn, let player 1 pass, and start player 0's next turn */
+function nextOwnTurn(g: GameState) {
+  act(g, 0, { t: 'endTurn' })
+  settlePrompts(g)
+  act(g, 1, { t: 'endTurn' })
+}
 
 describe('Dream-Quest FAQ 1 — casting it on your Avatar is legal but has no effect', () => {
   it('the allied avatar is a legal target', () => {
@@ -66,13 +73,7 @@ describe('Dream-Quest FAQ 2 — Spellcaster minion can be put to sleep', () => {
 
     castMagic(g, 0, 'Dream-Quest', { targets: [wizard.id] })
 
-    // Simulate Dream-Quest being in the cemetery (castMagic moves it there already)
-    // and advance past the turn it was cast so the startOfTurn condition fires.
-    g.turn += 2
-    g.activePlayer = 0
-
-    const dqCardId = g.players[0].cemetery[g.players[0].cemetery.length - 1]
-    getScript('Dream-Quest')!.startOfTurn!(makeCtx(g, dqCardId, 0, []))
+    nextOwnTurn(g)
 
     // Should prompt: wake the dreamer?
     expect(g.prompts[0]?.kind, 'wake-up yesNo prompt appears').toBe('yesNo')
@@ -98,13 +99,25 @@ describe('Dream-Quest FAQ 2 — Spellcaster minion can be put to sleep', () => {
     if (wizard.counters) delete wizard.counters.asleep
     wizard.disabled = undefined
 
-    g.turn += 2
-    g.activePlayer = 0
+    nextOwnTurn(g)
 
-    const dqCardId = g.players[0].cemetery[g.players[0].cemetery.length - 1]
-    getScript('Dream-Quest')!.startOfTurn!(makeCtx(g, dqCardId, 0, []))
+    // the delayed trigger fires, but sees no asleep counter — no prompt
+    expect(g.prompts.some((p) => p.kind === 'yesNo'), 'no wake-up prompt when dreamer was already woken by damage').toBe(false)
+  })
 
-    // startOfTurn clears the quest entry but sees no asleep counter — no prompt
-    expect(g.prompts.length, 'no wake-up prompt when dreamer was already woken by damage').toBe(0)
+  // The wake-up is the spell's delayed trigger, not the card's: it comes even when the card is no longer in
+  // the cemetery (banished, a Deathspeaker copy, a borrowed cast), and it is the only start-of-turn trigger.
+  it('the dreamer is offered the wake-up even when the Dream-Quest card has left the cemetery', () => {
+    const g: GameState = newGame(); keepBoth(g); waiveThreshold(g, 0)
+    placeSite(g, 0, 'Rustic Village', 2, 2)
+    const wizard = summonCard(g, 0, 'Skeleton Mage', 2, 2)
+    castMagic(g, 0, 'Dream-Quest', { targets: [wizard.id] })
+    g.players[0].cemetery = [] // the card is gone
+
+    nextOwnTurn(g)
+    expect(g.prompts[0]?.kind, 'wake-up yesNo prompt appears, with no order prompt first').toBe('yesNo')
+    answer(g, true)
+    expect(wizard.counters?.asleep).toBeFalsy()
+    expect(g.flow?.delayedStarts ?? [], 'the trigger fired once').toEqual([])
   })
 })

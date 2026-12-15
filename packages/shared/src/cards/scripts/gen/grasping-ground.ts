@@ -12,7 +12,7 @@ registerScript('Grasping Ground', {
       // a "can't be moved by force" enemy (Iron Man Talus, Talamh Dreig…) resists being dragged under;
       // "target": an enemy's Stealth hides it from targeting (as a targeted TargetSpec does)
       const above = unitsAt(ctx.state, digger.x, digger.y, 'surface')
-        .filter((u) => !u.isAvatar && !moveProtected(ctx.state, u, ctx.controller) && !(u.stealth && u.controller !== ctx.controller))
+        .filter((u) => !u.isAvatar && !moveProtected(ctx.state, u, ctx.controller) && !(u.stealth && u.controller !== ctx.controller) && !ctx.protects(u.id))
         .map((u) => u.id)
       // "or artifact": one lying on the ground above them
       const arts = Object.values(ctx.state.artifacts)
@@ -38,7 +38,7 @@ registerScript('Grasping Ground', {
         return
       }
       const u = ctx.state.units[id]
-      if (u && terrainAt(ctx.state, u.x, u.y) === 'land') {
+      if (u && terrainAt(ctx.state, u.x, u.y) === 'land' && !ctx.shields(u.id)) {
         u.region = 'underground'
         syncCarried(ctx.state, u) // what it carries goes down with it
         pushLog(ctx.state, ctx.controller, `${u.name} is dragged into the earth!`)

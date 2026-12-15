@@ -134,7 +134,7 @@ function finishQuake(ctx: EffectAPI, c: any): void {
     const site = siteAt(ctx.state, s.x, s.y)
     if (!site || isWaterSite(ctx.state, site, getCard)) continue
     for (const u of unitsAt(ctx.state, s.x, s.y, 'surface')) {
-      if (!u.isAvatar && footprintAllTerrain(ctx.state, u, 'land')) { u.region = 'underground'; syncCarried(ctx.state, u) }
+      if (!u.isAvatar && footprintAllTerrain(ctx.state, u, 'land') && !ctx.shields(u.id)) { u.region = 'underground'; syncCarried(ctx.state, u) }
     }
     buryArtifactsAt(ctx.state, s.x, s.y) // loose AND carried artifacts (carried on a non-buriable bearer are detached)
   }

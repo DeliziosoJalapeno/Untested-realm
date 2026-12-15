@@ -1,7 +1,7 @@
 import { getScript } from '../cards/scripts/registry'
 import { getCard } from '../cards/db'
 import type { GameState, PlayerId } from './types'
-import { settleUnitDamage, pushLog, pushPrompt, registerCont, drawCards, opponent, makeCtx, checkStateBased, killUnit, deferTurnStep, reconcileSummonTax, tapUnit, runDamageEvent, untapUnit, noAtlasDrawChoice, recordManaGain, siteStillFlooded, beginAreaReveal, sealAbilityReveal, snapshotRealm, recordTouchedSites, turnFingerprint } from './effects'
+import { type DelayedStart, settleUnitDamage, pushLog, pushPrompt, registerCont, drawCards, opponent, makeCtx, checkStateBased, killUnit, deferTurnStep, reconcileSummonTax, tapUnit, runDamageEvent, untapUnit, noAtlasDrawChoice, recordManaGain, siteStillFlooded, beginAreaReveal, sealAbilityReveal, snapshotRealm, recordTouchedSites, turnFingerprint } from './effects'
 import { sitesOf, unitsOf, avatarOf, siteAt } from './grid'
 import { abilitiesOff, siteSilenced, artifactSilenced, siteDisabled, canTap, isDisabled, artifactController, artifactActor } from './statics'
 import { playSite } from './casting'
@@ -657,7 +657,7 @@ function finishEndTurn(state: GameState, player: PlayerId): void {
 // this set — they can belong to either player, so they run afterwards in a fixed
 // order inside finishBeginTurn / finishEndTurn.
 
-type TriggerRef = { kind: 'unit' | 'site' | 'artifact' | 'aura' | 'cemetery'; sourceId: string }
+type TriggerRef = { kind: 'unit' | 'site' | 'artifact' | 'aura' | 'cemetery' | 'delayed'; sourceId: string }
 
 function collectTurnTriggers(state: GameState, player: PlayerId, hook: 'startOfTurn' | 'endOfTurn'): TriggerRef[] {
   const refs: TriggerRef[] = []
@@ -683,6 +683,10 @@ function collectTurnTriggers(state: GameState, player: PlayerId, hook: 'startOfT
       const script = name ? getScript(name) : undefined
       if (script?.listensFromCemetery && script.startOfTurn) refs.push({ kind: 'cemetery', sourceId: cardId })
     }
+    // delayed "at the start of your next turn" triggers (Dream-Quest), wherever their card now is
+    for (const d of (state.flow?.delayedStarts ?? []) as DelayedStart[]) {
+      if (d.player === player && d.turn < state.turn) refs.push({ kind: 'delayed', sourceId: d.id })
+    }
   }
   return refs
 }
@@ -707,6 +711,15 @@ function runTurnTrigger(state: GameState, player: PlayerId, ref: TriggerRef, hoo
   } else if (ref.kind === 'aura') {
     const r = state.auras[ref.sourceId]
     if (r && r.controller === player) { srcId = r.id; srcName = r.name; fire = () => getScript(r.name)?.[hook]?.(makeCtx(state, r.id, player, [])) }
+  } else if (ref.kind === 'delayed') {
+    const d = ((state.flow?.delayedStarts ?? []) as DelayedStart[]).find((e) => e.id === ref.sourceId)
+    if (d) {
+      srcId = d.id; srcName = d.name
+      fire = () => {
+        state.flow.delayedStarts = ((state.flow.delayedStarts ?? []) as DelayedStart[]).filter((e) => e.id !== d.id) // it fires once
+        getScript(d.name)?.delayedStart?.(makeCtx(state, '', player, [], undefined, undefined, undefined, d.name) /* routed by card name: the card may be gone */, d.data)
+      }
+    }
   } else {
     const name = state.cards[ref.sourceId]?.name
     const script = name ? getScript(name) : undefined
@@ -747,6 +760,7 @@ function triggerName(state: GameState, ref: TriggerRef): string {
     : ref.kind === 'site' ? state.sites[ref.sourceId]
     : ref.kind === 'artifact' ? state.artifacts[ref.sourceId]
     : ref.kind === 'aura' ? state.auras[ref.sourceId]
+    : ref.kind === 'delayed' ? ((state.flow?.delayedStarts ?? []) as DelayedStart[]).find((e) => e.id === ref.sourceId)
     : undefined
   return src?.name ?? state.cards[ref.sourceId]?.name ?? '?'
 }

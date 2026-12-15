@@ -1,16 +1,14 @@
 import { registerScript, type EffectAPI } from '../registry'
-import { allCards } from '../../db'
 import { pushLog, opponent } from '../../../engine/effects'
-import { collectionBanned, payZoneToll, collectionNames } from '../../../engine/statics'
+import { payZoneToll, collectionNames, banishFromCollection } from '../../../engine/statics'
 import type { PlayerId } from '../../../engine/types'
 
 // ------------------------------------------------------------ Legion of Gall ----
 // 'Airborne / Genesis → Look at a collection and banish three cards from it.'
 function gallAsk(ctx: EffectAPI, target: PlayerId, taken: string[]): void {
-  // the cards still available to banish from the (looked-at) collection
-  const names = collectionNames(ctx.state, target).filter(
-    (n) => !collectionBanned(ctx.state, target, n) && !taken.includes(n),
-  )
+  // the cards still in the (looked-at) collection: each banished card is one copy, so a name with copies
+  // left can be picked again
+  const names = collectionNames(ctx.state, target)
   if (taken.length >= 3 || names.length === 0) {
     pushLog(
       ctx.state,
@@ -49,11 +47,8 @@ registerScript('Legion of Gall', {
     gall: (ctx, c, name) => {
       const target = c.target as PlayerId
       const taken = c.taken as string[]
-      if (typeof name === 'string' && name && allCards.some((cd) => cd.name === name) && !collectionBanned(ctx.state, target, name)) {
-        ctx.state.flow = ctx.state.flow ?? {}
-        const bans = ctx.state.flow.collectionBans ?? { 0: [], 1: [] }
-        bans[target] = [...(bans[target] ?? []), name]
-        ctx.state.flow.collectionBans = bans
+      if (typeof name === 'string' && collectionNames(ctx.state, target).includes(name)) {
+        banishFromCollection(ctx.state, target, name)
         gallAsk(ctx, target, [...taken, name])
       } else {
         gallAsk(ctx, target, taken)

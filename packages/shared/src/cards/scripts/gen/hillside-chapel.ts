@@ -11,7 +11,7 @@ registerScript('Hillside Chapel', {
     if (!self) return
     const candidates = nearbySquaresW(ctx.state, self.x, self.y)
       .flatMap((s) => unitsAt(ctx.state, s.x, s.y))
-      .filter((u) => !u.isAvatar && u.controller === ctx.controller && !isEvilU(ctx.state, u))
+      .filter((u) => !u.isAvatar && u.controller === ctx.controller && !isEvilU(ctx.state, u) && !ctx.protects(u.id)) // Protected from sites
       .map((u) => u.id)
     if (!candidates.length) return
     ctx.ask({ kind: 'chooseTargets', title: 'Pay ① to tap & Ward which minion?', data: { candidates, count: 1, upTo: true, kind: 'unit' } }, 'chapel')

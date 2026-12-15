@@ -28,7 +28,7 @@ export function forcedSubsurface(terrain: 'land' | 'water'): CardScript {
         const bearer = a.carriedBy ? ctx.state.units[a.carriedBy] : null
         const bx = bearer ? bearer.x : a.x, by = bearer ? bearer.y : a.y
         if (terrainAt(ctx.state, bx, by) !== terrain) return ctx.log(noneMsg)
-        if (bearer && !bearer.isAvatar && !moveProtected(ctx.state, bearer, ctx.controller)) {
+        if (bearer && !bearer.isAvatar && !moveProtected(ctx.state, bearer, ctx.controller) && !ctx.shields(bearer.id)) {
           if (!footprintAllTerrain(ctx.state, bearer, terrain)) return ctx.log(straddleMsg(bearer.name))
           bearer.region = region
           syncCarried(ctx.state, bearer) // the carried artifact rides down with it

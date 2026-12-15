@@ -230,9 +230,20 @@ export function cemeteryProtected(state: GameState, owner: PlayerId, actor: Play
   return false
 }
 
-/** Legion of Gall: card names banished from a player's collection */
+/** Legion of Gall banished EVERY copy of `name` from a player's collection. It banishes cards, one copy at a
+ *  time (banishFromCollection), so a name with copies left is still there to fetch. */
 export function collectionBanned(state: GameState, player: PlayerId, name: string): boolean {
-  return ((state.flow?.collectionBans?.[player] ?? []) as string[]).includes(name)
+  return ((state.flow?.collectionBans?.[player] ?? []) as string[]).includes(name) &&
+    (state.players[player]?.collection?.[name] ?? 0) <= 0
+}
+
+/** Legion of Gall: banish ONE copy of `name` from a player's collection (each banished card counts) */
+export function banishFromCollection(state: GameState, player: PlayerId, name: string): void {
+  takeFromCollection(state, player, name)
+  state.flow = state.flow ?? {}
+  const bans = state.flow.collectionBans ?? { 0: [], 1: [] }
+  bans[player] = [...(bans[player] ?? []), name]
+  state.flow.collectionBans = bans
 }
 
 /** this player already paid the access toll for the effect now resolving (a cemetery-activated ability
@@ -1291,10 +1302,11 @@ export function attackForbidden(state: GameState, attacker: UnitState, target: U
 
 /** attacks against the site at (x,y) and surface units atop it are blocked
  *  (Dome of Osiros, Blizzard, White Hart). An `attacker` Protected from all but units (Humming Hummocks)
- *  isn't impeded by a site or aura — only a unit's ban still stops it. */
+ *  isn't impeded by a site or aura — only a unit's ban still stops it; one Protected from sites (Key to the
+ *  City, a Highgate Guide's ally) isn't impeded by a site. */
 export function attackBlockedAt(state: GameState, x: number, y: number, target?: UnitState, attacker?: UnitState): boolean {
   const shielded = !!attacker && protectedFromNonUnits(state, attacker)
-  if (!shielded) for (const site of Object.values(state.sites)) {
+  if (!shielded && !(attacker && protectedFromSites(state, attacker))) for (const site of Object.values(state.sites)) {
     if (site.x === x && site.y === y && getScript(site.name)?.siteBlocksAttacks) return true
   }
   if (!shielded) for (const aura of Object.values(state.auras)) {

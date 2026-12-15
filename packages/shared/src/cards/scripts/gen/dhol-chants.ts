@@ -13,7 +13,7 @@ registerScript('Dhol Chants', {
     const allies = nearbySquaresW(ctx.state, caster.x, caster.y)
       // nearby minion is region-locked to the source
       .flatMap((s) => unitsAt(ctx.state, s.x, s.y, caster.region))
-      .filter((u) => u.controller === ctx.controller && !u.tapped)
+      .filter((u) => u.controller === ctx.controller && !u.tapped && !ctx.protects(u.id)) // Protected from Magic: not tapped by it
       .map((u) => u.id)
     if (!allies.length) return ctx.log('No untapped allies to chant.')
     ctx.ask({ kind: 'chooseTargets', title: 'Which allies join the chant (tap them)?', data: { candidates: allies, count: allies.length, upTo: true, kind: 'unit' } }, 'chant')
@@ -24,7 +24,7 @@ registerScript('Dhol Chants', {
       let n = 0
       for (const id of ids) {
         const u = ctx.state.units[id]
-        if (u && !u.tapped && u.controller === ctx.controller) {
+        if (u && !u.tapped && u.controller === ctx.controller && !ctx.shields(u.id)) {
           tapUnit(ctx.state, u)
           n++
         }

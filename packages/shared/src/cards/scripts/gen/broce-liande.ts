@@ -11,6 +11,7 @@ registerScript('Brocéliande', {
     for (const sq of nearbySquaresW(ctx.state, self.x, self.y)) {
       for (const u of unitsAt(ctx.state, sq.x, sq.y)) {
         const st = effSubtypes(ctx.state, u)
+        if (!st.some((t) => t === 'Faerie' || t === 'Mortal' || t === 'Beast') || ctx.shields(u.id)) continue // Protected from sites
         if (st.includes('Faerie')) untapUnit(ctx.state, u)
         if (st.includes('Mortal')) tapUnit(ctx.state, u)
         if (st.includes('Beast')) u.stealth = true

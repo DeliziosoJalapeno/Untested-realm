@@ -21,8 +21,9 @@ registerScript('Twist of Fate', {
     const theirs = them.life ?? 0
     ctx.spendMana(ctx.controller, Math.abs(mine - theirs))
     emitEvent(ctx.state, 'onXCostPaid', ctx.controller, 'Twist of Fate', Math.abs(mine - theirs))
-    setExchangedLife(ctx.state, me, theirs)
-    setExchangedLife(ctx.state, them, mine)
+    // a Protected Avatar's life can't be changed by Magic: that side keeps its total
+    if (!ctx.shields(me.id)) setExchangedLife(ctx.state, me, theirs)
+    if (!ctx.shields(them.id)) setExchangedLife(ctx.state, them, mine)
     pushLog(ctx.state, ctx.controller, `⚖ Fates twist: ${me.name} ${me.life} ⇄ ${them.name} ${them.life}.`)
   },
 })
