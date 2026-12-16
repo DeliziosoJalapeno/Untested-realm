@@ -189,7 +189,7 @@ const DEFS: PuzzleDef[] = [
     // My defence on this board. Behind the barricade an attack on my Avatar costs me nothing I can save,
     // so nobody steps in. Without it somebody must: one guard, or two together once the Lord of Fear is
     // yours — and first the ones you could still take from me and use (a guard that has defended is tapped).
-    // Checked against the solver over every line of yours (298,000 positions): it never gives away a
+    // Checked against the solver over every line of yours (274,000 positions, 87,000 decisions): it never gives away a
     // position that could be held.
     defend: (t) => {
       const g = t.g, p = g.prompts[0]
