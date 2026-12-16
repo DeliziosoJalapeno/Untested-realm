@@ -27,7 +27,7 @@ const cast = (t: Tut, name: string, extra: Partial<Extract<Action, { t: 'castSpe
 interface PuzzleDef {
   id: string
   title: string
-  stars: 1 | 2 | 3
+  stars: 1 | 2 | 3 | 4
   /** the situation, in a sentence or two */
   story: string
   /** what is worth knowing about the cards involved */
@@ -36,6 +36,8 @@ interface PuzzleDef {
   hints: string[]
   solution: string
   line: (t: Tut) => Action | null
+  /** the defender's own rule, for a board too large to search while you wait (see Lesson.puzzle.defend) */
+  defend?: (t: Tut) => Action | null
 }
 
 const RULES = `**Win this turn.** My Avatar is at Death's Door: one point of damage to it ends the game. I will defend as well as the rules allow.`
@@ -147,6 +149,70 @@ const DEFS: PuzzleDef[] = [
       return ready(t, 'cat') ? hit(t, 'cat', [2, 3], 'foe') : hit(t, 'sol', [2, 3], 'foe')
     },
   },
+  {
+    // The hard one. Four things have to be seen, and three of them are my own cards turned on me:
+    // the Heights lift an ENEMY minion; a minion that leaves my Shrine takes its Ward; a Demon can't be
+    // Warded, except that my own Saint says no minion is Evil; and a Lord of Fear on your side means my
+    // guards can't defend alone. Proven with the solver when it was made: a forced win (229,000 positions),
+    // no win without the Heights, none without the Saint, and none with the Bane anywhere but (2,2).
+    id: 'redemption', title: 'Redemption', stars: 4,
+    story: `My Avatar stands behind a **Makeshift Barricade** with three guards in reach: **Nightwatchmen** beside it, a **Virgin in Prayer** on my **Pilgrim's Shrine**, and a Warded **Saint of Redemption**. My **Lord of Fear** has been camped on your **Wuthering Heights** for two turns. You have a Plague Rat next to my Avatar, 6 mana, and **Displace**, **Bane of Aventis** and **Overpower** in hand.`,
+    notes: `Makeshift Barricade: if my units here would take damage, prevent it; if the damage was 3 or more, the barricade breaks. Pilgrim's Shrine: Ward; when a minion leaves here, transfer this site's Ward to it. Saint of Redemption (2 power): Ward; no minion is Evil. Lord of Fear (6 power, Demon): enemies can't defend alone. Evil minions (Demons, Undead, Monsters) can't be Warded. Wuthering Heights: once on your turn, you may fly a minion atop here onto a nearby site. Displace (2): teleport target minion, artifact or aura one diagonal step. Bane of Aventis (4): Genesis → gain control of nearby Warded minions. Overpower (1): give an ally +2 power this turn. Plague Rat (1 power): Lethal.`,
+    build: () => scene({
+      avatars: AV, spent: true, door: [1], mana: 6, hand: ['Displace', 'Bane of Aventis', 'Overpower'],
+      sites: [[0, 'Spire', 2, 0], [0, 'Spire', 2, 1], [0, 'Spire', 1, 1], [0, 'Wuthering Heights', 1, 2], [0, 'Spire', 2, 2],
+        [1, 'Wasteland', 2, 3], [1, "Pilgrim's Shrine", 1, 3], [1, 'Valley', 3, 3], [1, 'Valley', 3, 2]],
+      wards: [[1, 3]], loose: [['wall', 'Makeshift Barricade', 2, 3, 1]],
+      units: [U('rat', 0, 'Plague Rat', 2, 2), U('lord', 1, 'Lord of Fear', 1, 2), { ...U('saint', 1, 'Saint of Redemption', 3, 3), ward: true },
+        U('virgin', 1, 'Virgin in Prayer', 1, 3), U('watch', 1, 'Nightwatchmen', 2, 3)],
+    }),
+    hints: [
+      `Count first. A hit of 3 or more to break the barricade, then one attack for every guard that can still step in, then one more. You have a Rat.`,
+      `Bane of Aventis takes my Saint, and that still isn't enough. Is there a second Ward anywhere on the board?`,
+      `Wuthering Heights says "a minion atop here". It doesn't say whose.`,
+      `Demons can't be Warded. Read the Saint again.`,
+      `Once the Lord of Fear is yours, read it again too: how many of my guards does it take to stop one attack?`,
+    ],
+    solution: `Everything you need is mine.\n\n**1. Wuthering Heights.** Lift my **Lord of Fear** off your Heights and set it down on my **Pilgrim's Shrine**. The Heights fly "a minion atop here" — any minion.\n\n**2. Displace** the Lord of Fear one diagonal step, off the Shrine and onto your Spire in front of my Avatar. It left the Shrine, so the Shrine's Ward goes with it. A Demon can't normally be Warded — but my **Saint of Redemption** says no minion is Evil.\n\n**3. Bane of Aventis** on that same Spire. It is the one square of yours that is nearby both the Lord of Fear and the Saint, and both are Warded: you take both.\n\n**4. Attack with the Lord of Fear.** Six damage breaks the barricade whether I defend or not, so I don't.\n\n**5. Attack with the Plague Rat, then the Saint.** With the Lord of Fear on your side my guards can't defend alone: it takes both of them to stop one attack, and that leaves nobody for the next.\n\nThe wrong turns: Displace on the barricade leaves you an attacker short; the Bane one square further back takes the Lord of Fear but not the Saint; and the Rat going in first is spent on the barricade. Overpower is never cast — there is no mana for it.`,
+    line: (t) => {
+      const p = mine(t), lord = unit(t, 'lord')!
+      if (p?.kind === 'chooseTargets') return answer(t, [t.ids.lord]) // whom the wind lifts
+      if (p?.kind === 'chooseSquare') return answer(t, lord.x === 1 && lord.y === 2 ? { x: 1, y: 3 } : { x: 2, y: 2 }) // onto the Shrine; then off it
+      if (lord.controller === 1) {
+        if (lord.x === 1 && lord.y === 2) return { t: 'activate', sourceId: siteOn(t, 1, 2)!.id, ability: 'gust' }
+        if (lord.x === 1 && lord.y === 3) return cast(t, 'Displace', { targets: [t.ids.lord] })
+        return cast(t, 'Bane of Aventis', { at: { x: 2, y: 2 } })
+      }
+      if (ready(t, 'lord')) return hit(t, 'lord', [2, 3], 'foe')
+      return ready(t, 'rat') ? hit(t, 'rat', [2, 3], 'foe') : hit(t, 'saint', [2, 3], 'foe')
+    },
+    // My defence on this board. Behind the barricade an attack on my Avatar costs me nothing I can save,
+    // so nobody steps in. Without it somebody must: one guard, or two together once the Lord of Fear is
+    // yours — and first the ones you could still take from me and use (a guard that has defended is tapped).
+    // Checked against the solver over every line of yours (298,000 positions): it never gives away a
+    // position that could be held.
+    defend: (t) => {
+      const g = t.g, p = g.prompts[0]
+      if (!p || p.player !== 1) return null
+      if (p.kind === 'stayInFight') return answer(t, false)
+      if (p.kind === 'intercept') return answer(t, null) // a unit that moved without attacking is spent: stopping it gains me nothing
+      if (p.kind !== 'defend') return null
+      const d = p.data as { candidates: string[]; target?: { unit?: string } }
+      const foe = g.units[t.ids.foe]
+      if (d.target?.unit !== foe.id) return answer(t, [])
+      if (Object.values(g.artifacts).some((a) => a.name === 'Makeshift Barricade' && !a.carriedBy && a.x === foe.x && a.y === foe.y)) return answer(t, [])
+      const need = unit(t, 'lord')?.controller === 0 ? 2 : 1
+      const shrine = siteOn(t, 1, 3)
+      const stealable = (id: string): number => {
+        const u = g.units[id]
+        if (!inHand(t, 'Bane of Aventis')) return 0
+        if (u.ward) return 2
+        return shrine?.ward && u.x === 1 && u.y === 3 && inHand(t, 'Displace') ? 1 : 0
+      }
+      const order = [...d.candidates].sort((a, b) => stealable(b) - stealable(a))
+      return answer(t, order.length >= need ? order.slice(0, need) : [])
+    },
+  },
 ]
 
 /** when a fight has several enemies in it (a defender joined and my Avatar stayed), the striker's
@@ -174,7 +240,7 @@ export const PUZZLES: Lesson[] = DEFS.map((d) => ({
     solve: (t) => allocate(t) ?? d.line(t),
   }],
   outro: d.solution,
-  puzzle: { stars: d.stars, hints: d.hints, solution: d.solution },
+  puzzle: { stars: d.stars, hints: d.hints, solution: d.solution, defend: d.defend },
 }))
 
 export const puzzleById = (id: string): Lesson | undefined => PUZZLES.find((p) => p.id === id)

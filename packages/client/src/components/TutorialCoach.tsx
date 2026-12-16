@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { sayOf, type Lesson } from '../tutorial/runner'
+import { sayOf, PUZZLE_STARS, type Lesson } from '../tutorial/runner'
 import type { Tut } from '../tutorial/scene'
 
 export interface CoachState {
@@ -70,7 +70,7 @@ export default function TutorialCoach({ coach, series, onContinue, onRestart, on
     <aside className="tutcoach" data-coach-step={complete ? 'done' : i} data-coach-kind={complete ? 'done' : step?.task ? 'task' : 'read'}>
       <header>
         <span className="tutcoach-title">{pz ? '🧩' : '🎓'} {lesson.title}</span>
-        <span className="tutcoach-prog">{pz ? '★'.repeat(pz.stars) + '☆'.repeat(3 - pz.stars) : lesson.freePlay ? '' : `${Math.min(i + 1, lesson.steps.length)} / ${lesson.steps.length}`}</span>
+        <span className="tutcoach-prog">{pz ? '★'.repeat(pz.stars) + '☆'.repeat(PUZZLE_STARS - pz.stars) : lesson.freePlay ? '' : `${Math.min(i + 1, lesson.steps.length)} / ${lesson.steps.length}`}</span>
         <button className="tutcoach-x" onClick={() => setMin(true)} title="Hide the coach">–</button>
       </header>
       <div className="tutcoach-body">

@@ -1,5 +1,6 @@
 import { PUZZLES } from '../puzzle/puzzles'
 import { puzzlesSolved } from '../tutorial/progress'
+import { PUZZLE_STARS } from '../tutorial/runner'
 
 /** The puzzle page: "win this turn" positions, easiest first. */
 export default function PuzzlePage({ onBack, onStart }: { onBack: () => void; onStart: (puzzleId: string) => void }) {
@@ -20,7 +21,7 @@ export default function PuzzlePage({ onBack, onStart }: { onBack: () => void; on
           <button key={p.id} className={`tutlesson ${solved.has(p.id) ? 'is-done' : ''}`} data-lesson={p.id} onClick={() => onStart(p.id)}>
             <span className="tutlesson-n">{solved.has(p.id) ? '✓' : i + 1}</span>
             <span className="tutlesson-body">
-              <span className="tutlesson-title">{p.title} <span className="puzzle-stars" title={`Difficulty ${p.puzzle!.stars} of 3`}>{'★'.repeat(p.puzzle!.stars)}{'☆'.repeat(3 - p.puzzle!.stars)}</span></span>
+              <span className="tutlesson-title">{p.title} <span className="puzzle-stars" title={`Difficulty ${p.puzzle!.stars} of ${PUZZLE_STARS}`}>{'★'.repeat(p.puzzle!.stars)}{'☆'.repeat(PUZZLE_STARS - p.puzzle!.stars)}</span></span>
               <span className="tutlesson-blurb">{p.blurb}</span>
             </span>
           </button>

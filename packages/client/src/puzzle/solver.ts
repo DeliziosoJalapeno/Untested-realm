@@ -6,7 +6,7 @@
 // Used three ways: the puzzle test proves each puzzle is solvable and that its published line wins
 // against the best defence; the live puzzle plays the defender with it (the defender picks an answer
 // that refutes the attack whenever one exists); and puzzle authoring counts the winning first moves.
-import { expandActions, type Action, type GameState, type PlayerId } from '@sorcery/shared'
+import { applyAction, cloneState, expandActions, type Action, type GameState, type PlayerId } from '@sorcery/shared'
 
 export interface SolveResult {
   /** a forced win exists from this position */
@@ -17,13 +17,35 @@ export interface SolveResult {
   capped: boolean
 }
 
-/** a position key: everything that decides what can still happen this turn (the log and clocks don't) */
-function key(s: GameState): string {
-  const { log, seed, ...rest } = s as any
-  void log; void seed
+/** Bookkeeping in `flow` that never decides what can still happen: the animation trail, the last-attack
+ *  callout the board draws, and two lookup caches stamped with the id counter. */
+const COSMETIC_FLOW = ['moveAnim', 'moveSeq', 'lastAttack', 'disablerIndex', 'staticGrantIndex']
+
+/** A position key: everything that decides what can still happen this turn, and nothing else. Two orders
+ *  of the same independent moves must give the same key, or the search revisits every position once per
+ *  order (a rich puzzle then costs hundreds of thousands of positions where thousands would do). So the
+ *  key leaves out the log, the clocks and the cosmetic bookkeeping above; names every unit, artifact,
+ *  aura, site and prompt by its card (or its place in the queue) where the raw id depends on how many ids
+ *  were minted before it; and reads each cemetery as a set (no card cares in what order cards died). */
+export function positionKey(s: GameState): string {
+  const { log, seed, nextId, clock, flow, players, ...rest } = s as any
+  void log; void seed; void nextId; void clock
+  const f: Record<string, unknown> = { ...(flow ?? {}) }
+  for (const k of COSMETIC_FLOW) delete f[k]
+  // where a unit last stepped from matters only to an attack it has yet to make (Dread Thicket)
+  const from = f.lastStepFrom as { unitId: string } | undefined
+  if (from && s.units[from.unitId]?.tapped !== false) delete f.lastStepFrom
+  const ps = (players as any[]).map((p) => ({ ...p, cemetery: Array.isArray(p.cemetery) ? [...p.cemetery].sort() : p.cemetery }))
+  const canon = new Map<string, string>()
+  for (const u of Object.values(s.units)) if (u.cardId) canon.set(u.id, `U:${u.cardId}`)
+  for (const a of Object.values(s.artifacts)) if (a.cardId) canon.set(a.id, `A:${a.cardId}`)
+  for (const r of Object.values(s.auras)) if ((r as any).cardId) canon.set(r.id, `R:${(r as any).cardId}`)
+  for (const x of Object.values(s.sites)) if (x.cardId) canon.set(x.id, `S:${x.cardId}`)
+  s.prompts.forEach((p, i) => canon.set(p.id, `P:${i}`))
+  const raw = JSON.stringify({ ...rest, players: ps, flow: f })
+  const text = raw.replace(/"([a-z]+\d+)"/g, (m, id) => { const c = canon.get(id); return c ? `"${c}"` : m })
   // two independent 53-bit hashes of the position: the full text of every position would not fit in
   // memory on a deep puzzle, and a 106-bit collision is not a practical concern
-  const text = JSON.stringify(rest)
   return `${cyrb53(text, 1)}.${cyrb53(text, 0x9e3779b9)}`
 }
 
@@ -42,6 +64,30 @@ function cyrb53(str: string, seed: number): number {
 /** every line counts in a puzzle: minion Spellcasters may cast, and targeted abilities are tried */
 const GEN = { minionCasters: true, abilityTargets: true }
 
+type Kid = { action: Action; next: GameState }
+
+/** Every answer the defender has. The engine's move generator was written for the computer player and
+ *  offers, at a "who defends?" question, no one and each unit alone. A puzzle must win
+ *  against every defence, so every group of two or more is added here: two guards defending
+ *  together is a different answer from either alone (and the only one a Lord of Fear allows). */
+export function defenderAnswers(s: GameState, mover: PlayerId): Kid[] {
+  const kids: Kid[] = expandActions(s, mover, GEN)
+  const p = s.prompts[0]
+  if (!p || (p.kind !== 'defend' && p.kind !== 'intercept')) return kids
+  const cands: string[] = Array.isArray((p.data as any)?.candidates) ? (p.data as any).candidates : []
+  if (cands.length < 2 || cands.length > 8) return kids
+  const sig = (ids: unknown): string => JSON.stringify(Array.isArray(ids) ? [...ids].sort() : ids)
+  const seen = new Set(kids.map((k) => sig((k.action as any).choice)))
+  for (let mask = 1; mask < 1 << cands.length; mask++) {
+    const pick = cands.filter((_, i) => mask & (1 << i))
+    if (pick.length < 2 || seen.has(sig(pick))) continue
+    const next = cloneState(s)
+    const action: Action = { t: 'prompt', promptId: p.id, choice: pick }
+    if (applyAction(next, mover, action).ok) kids.push({ action, next })
+  }
+  return kids
+}
+
 export class Solver {
   nodes = 0
   capped = false
@@ -52,18 +98,17 @@ export class Solver {
   wins(s: GameState): boolean {
     if (s.winner === this.me) return true
     if (s.winner !== null || s.phase === 'over') return false
-    if (this.nodes >= this.budget) { this.capped = true; return false }
-    const k = key(s)
+    const k = positionKey(s)
     const hit = this.memo.get(k)
-    if (hit !== undefined) return hit
+    if (hit !== undefined) return hit // an answer already proven stays known after the budget runs out
+    if (this.nodes >= this.budget) { this.capped = true; return false }
     this.nodes++
     const prompt = s.prompts[0]
     const mover: PlayerId | null = prompt ? prompt.player : s.phase === 'main' && s.activePlayer === this.me ? this.me : null
     let result = false
     if (mover !== null) {
-      const kids = expandActions(s, mover, GEN).filter((e) => mover !== this.me || this.useful(s, e.action))
-      if (mover === this.me) result = this.ordered(kids).some((e) => this.wins(e.next))
-      else result = kids.length > 0 && kids.every((e) => this.wins(e.next))
+      if (mover === this.me) result = this.ordered(expandActions(s, mover, GEN).filter((e) => this.useful(s, e.action))).some((e) => this.wins(e.next))
+      else { const kids = defenderAnswers(s, mover); result = kids.length > 0 && kids.every((e) => this.wins(e.next)) }
     }
     this.memo.set(k, result)
     return result
@@ -109,7 +154,7 @@ export class Solver {
   refutation(s: GameState): Action | null {
     const prompt = s.prompts[0]
     if (!prompt || prompt.player === this.me) return null
-    for (const e of expandActions(s, prompt.player)) if (!this.wins(e.next)) return e.action
+    for (const e of defenderAnswers(s, prompt.player)) if (!this.wins(e.next)) return e.action
     return null
   }
 }

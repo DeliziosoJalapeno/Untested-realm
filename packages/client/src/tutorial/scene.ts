@@ -5,7 +5,7 @@ import { createGame, applyAction, newId, getCard, type DeckList, type GameState,
 
 export interface Tut { g: GameState; ids: Record<string, string> }
 
-export interface SceneUnit { key: string; p: PlayerId; name: string; x: number; y: number; region?: Region; tapped?: boolean; sick?: boolean; damage?: number; stealth?: boolean }
+export interface SceneUnit { key: string; p: PlayerId; name: string; x: number; y: number; region?: Region; tapped?: boolean; sick?: boolean; damage?: number; stealth?: boolean; ward?: boolean }
 export interface Scene {
   /** [your avatar, the coach's avatar] */
   avatars?: [string, string]
@@ -17,8 +17,10 @@ export interface Scene {
   at?: [[number, number] | null, [number, number] | null]
   sites: [PlayerId, string, number, number][]
   units?: SceneUnit[]
-  /** artifacts lying on the ground: [key, name, x, y] */
-  loose?: [string, string, number, number][]
+  /** artifacts lying on the ground: [key, name, x, y, whose (default: yours)] */
+  loose?: ([string, string, number, number] | [string, string, number, number, PlayerId])[]
+  /** squares whose site starts Warded (a site placed here skips its Genesis, so a printed Ward is said here) */
+  wards?: [number, number][]
   /** cards in your hand / the coach's hand, by name */
   hand?: string[]
   foeHand?: string[]
@@ -82,14 +84,16 @@ export function scene(s: Scene): Tut {
       tapped: !!u.tapped, damage: u.damage ?? 0, enteredTurn: u.sick ? g.turn : 0, modifiers: [], carrying: [], carryingUnits: [], usedThisTurn: {},
     }
     if (u.stealth) unit.stealth = true
+    if (u.ward) unit.ward = true
     g.units[id] = unit
     ids[u.key] = id
   }
-  for (const [key, name, x, y] of s.loose ?? []) {
-    const cardId = card(g, 0, name), id = newId(g, 'a')
-    g.artifacts[id] = { id, cardId, name, conjuredBy: 0, x, y, region: 'surface', carriedBy: null, tapped: false } as ArtifactState
+  for (const [key, name, x, y, whose = 0] of s.loose ?? []) {
+    const cardId = card(g, whose, name), id = newId(g, 'a')
+    g.artifacts[id] = { id, cardId, name, conjuredBy: whose, x, y, region: 'surface', carriedBy: null, tapped: false } as ArtifactState
     ids[key] = id
   }
+  for (const [x, y] of s.wards ?? []) { const site = Object.values(g.sites).find((q) => q.x === x && q.y === y); if (site) site.ward = true }
   for (const name of s.hand ?? []) { const id = card(g, 0, name); g.players[0].hand.push(id); ids[`hand:${name}`] = id }
   for (const name of s.foeHand ?? []) g.players[1].hand.push(card(g, 1, name))
   for (const name of [...(s.topSpells ?? [])].reverse()) g.players[0].spellbook.unshift(card(g, 0, name))
