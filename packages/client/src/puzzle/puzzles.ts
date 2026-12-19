@@ -213,6 +213,45 @@ const DEFS: PuzzleDef[] = [
       return answer(t, order.length >= need ? order.slice(0, need) : [])
     },
   },
+  {
+    id: 'plunder', title: 'Plunder', stars: 4,
+    story: `Your **Captain Baldassare** has fought its way up to my front row and carries 1 damage for it. My Avatar has one guard left, a **Tragedy Worrywart**. You have 4 mana, 4 life and an empty hand — but the Captain knows what lies on top of my spellbook. From the top: **Teleport**, **Lash**, **Blood Mana**, then **Immolation**, **Detonate**, **Kiss of Judas**.`,
+    notes: `Captain Baldassare (3 power, 3 life): whenever it attacks a unit or site, I discard my top three spells, and you may cast each of them once this turn, ignoring threshold. Tragedy Worrywart (1 power, 1 life): units nearby take no damage from Magic spells. Teleport (2): teleport an ally to the surface of target site. Lash (3): deal 1 damage to target nearby minion and untap it. Blood Mana (1): the next spell you cast this turn costs life instead of mana. Immolation (1): deal 7 damage to target minion nearby. Detonate (1): destroy a minion you control; it explodes, dealing 3 damage to each unit at its location. Kiss of Judas (3): this turn, attacks against target Avatar can't be defended. Nearby means within one square, diagonals included. Your Avatar has already played a site this turn: it can cast, but it can't move.`,
+    build: () => scene({
+      avatars: AV, spent: true, door: [1], mana: 4, life: [4, 0],
+      sites: [[0, 'Valley', 2, 0], [0, 'Spire', 2, 1], [0, 'Stream', 3, 1], [0, 'Stream', 3, 2],
+        [1, 'Wasteland', 2, 3], [1, 'Wasteland', 2, 2], [1, 'Valley', 1, 3], [1, 'Valley', 3, 3]],
+      units: [{ ...U('cap', 0, 'Captain Baldassare', 3, 2), damage: 1 }, U('worry', 1, 'Tragedy Worrywart', 1, 3)],
+      foeTopSpells: ['Teleport', 'Lash', 'Blood Mana', 'Immolation', 'Detonate', 'Kiss of Judas'],
+    }),
+    hints: [
+      `Hitting a site does nothing to an Avatar at Death's Door. Look at what the Captain does whenever it attacks anything at all.`,
+      `One attack shows you three spells; the ones that end the game are the next three. Lash untaps a minion — but a spell reaches "nearby" from the Avatar casting it, and yours is at home.`,
+      `Teleport says "an ally". It doesn't say "a minion".`,
+      `The Captain has 2 life left. Lash takes 1 and my Worrywart's strike takes the other — unless the Lash does no damage at all. Read the Worrywart again, then choose which of my sites to attack first.`,
+      `Blood Mana pays for whatever you cast next, so make that the expensive spell. And attack my Avatar, not the ground under it: I can let the Captain through, or send the Worrywart to die.`,
+    ],
+    solution: `Everything that kills me is in my own spellbook.\n\n**1. Captain Baldassare attacks the Wasteland in front of my Avatar** — not the Valley beside it. Only my Avatar could step in, and it would die doing it. The site shrugs off the hit, and the Captain plunders **Teleport**, **Lash** and **Blood Mana**.\n\n**2. Teleport your own Avatar** to any site next to the Captain (2 mana, 2 left). Lash only reaches a minion near its caster, and your Avatar was two squares behind.\n\n**3. Blood Mana, then Lash on the Captain** (1 mana and 3 life, leaving you 1 of each). The Captain untaps — and takes no damage, because it is standing next to my **Tragedy Worrywart**, and units near the Worrywart take no damage from Magic spells. My own guard keeps your Captain whole. That is why the first attack had to be the Wasteland: the Valley is out of the Worrywart's reach.\n\n**4. The Captain attacks my Avatar.** I have two answers and both lose. If nobody defends, the strike kills me. If the Worrywart steps in, the Captain kills it, survives its 1 damage, and plunders **Immolation**, **Detonate** and **Kiss of Judas**.\n\n**5. Detonate the Captain** with your last mana. The Worrywart is gone, so nothing prevents the 3 damage to every unit in the square, my Avatar included.\n\nWhy the near misses fail. *Teleport the Captain:* Lash can't reach it, so there is no second attack. *Blood Mana before Teleport:* it pays for the Teleport, the Lash then costs 3 mana, and nothing is left for Detonate. *The Valley first:* the Lash hurts, and the Worrywart's strike finishes the Captain before it can plunder. *Attack my Avatar's site instead of my Avatar:* nobody defends, the Worrywart lives, and next to it Detonate does nothing. *Kiss of Judas* would have made the last attack undefendable — it comes off the top one attack too late.`,
+    line: (t) => {
+      const p = mine(t), cap = unit(t, 'cap')!
+      if (p?.kind === 'chooseTargets') return answer(t, [t.ids.cap]) // what Detonate blows up
+      if (cap.x === 3) return { t: 'moveAttack', unitId: t.ids.cap, path: [at(2, 2)], attack: { site: siteOn(t, 2, 2)!.id } }
+      if (inHand(t, 'Teleport')) return cast(t, 'Teleport', { targets: [t.ids.me, siteOn(t, 2, 1)!.id] })
+      if (inHand(t, 'Blood Mana')) return cast(t, 'Blood Mana')
+      if (inHand(t, 'Lash')) return cast(t, 'Lash', { targets: [t.ids.cap] })
+      return ready(t, 'cap') ? hit(t, 'cap', [2, 3], 'foe') : cast(t, 'Detonate')
+    },
+    // An attack on my Avatar kills it unless the Worrywart steps in, so it always does (and my Avatar
+    // leaves the fight to it). Every other decision is small enough for the solver to make while you wait.
+    defend: (t) => {
+      const p = t.g.prompts[0]
+      if (!p || p.player !== 1) return null
+      if (p.kind === 'stayInFight') return answer(t, false)
+      if (p.kind !== 'defend') return null
+      const d = p.data as { candidates: string[]; target?: { unit?: string } }
+      return d.target?.unit === t.ids.foe && d.candidates.includes(t.ids.worry) ? answer(t, [t.ids.worry]) : null
+    },
+  },
 ]
 
 /** when a fight has several enemies in it (a defender joined and my Avatar stayed), the striker's

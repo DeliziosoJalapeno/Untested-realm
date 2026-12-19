@@ -6,7 +6,7 @@
 // Used three ways: the puzzle test proves each puzzle is solvable and that its published line wins
 // against the best defence; the live puzzle plays the defender with it (the defender picks an answer
 // that refutes the attack whenever one exists); and puzzle authoring counts the winning first moves.
-import { applyAction, cloneState, expandActions, type Action, type GameState, type PlayerId } from '@sorcery/shared'
+import { applyAction, cloneState, expandActions, getScript, type Action, type GameState, type PlayerId } from '@sorcery/shared'
 
 export interface SolveResult {
   /** a forced win exists from this position */
@@ -116,15 +116,25 @@ export class Solver {
 
   /** moves that can't be part of a win this turn are left out of the solver's own choices: passing,
    *  drawing a site, and — when the defender is already at Death's Door — attacking a site (life loss
-   *  can never be the death blow) */
+   *  can never be the death blow). An attack that sets something off stays in: a Captain Baldassare
+   *  attacking a site still plunders, and that can be the whole point. */
   private useful(s: GameState, a: Action): boolean {
     if (a.t === 'endTurn' || a.t === 'concede') return false
     if (a.t === 'avatarSite' && a.mode === 'draw') return false
     if (a.t === 'moveAttack' && a.attack && 'site' in a.attack) {
       const foe = s.units[s.players[this.me === 0 ? 1 : 0].avatarUnitId]
-      if (foe?.deathsDoor) return false
+      if (foe?.deathsDoor && !this.attackSetsSomethingOff(s, a.unitId)) return false
     }
     return true
+  }
+
+  /** does this unit's attack do more than strike: a trigger of its own, or of an ally watching it? */
+  private attackSetsSomethingOff(s: GameState, unitId: string): boolean {
+    const u = s.units[unitId]
+    if (!u) return false
+    const own = getScript(u.name)
+    if (own?.afterAttack || own?.siteStrikeChoice) return true
+    return Object.values(s.units).some((v) => v.id !== u.id && v.controller === u.controller && !!getScript(v.name)?.afterAllyAttack)
   }
 
   /** try the forcing moves first: attacks on the Avatar, then other attacks and spells, plain moves last */

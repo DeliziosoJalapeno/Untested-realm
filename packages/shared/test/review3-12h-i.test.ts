@@ -49,6 +49,30 @@ describe('12H #99 Tragedy Worrywart stops Magic Missiles', () => {
   })
 })
 
+describe('Tragedy Worrywart shelters every unit nearby, not only its controller\'s', () => {
+  it('your own Lash untaps your minion next to THEIR Worrywart without hurting it', () => {
+    const g = game()
+    const av = avatarOf(g, 0); av.x = 1; av.y = 0
+    sites(g, 0, [1, 0], [1, 1]); sites(g, 1, [2, 2])
+    const mine = summonCard(g, 0, 'Cave Trolls', 1, 1); mine.tapped = true
+    summonCard(g, 1, 'Tragedy Worrywart', 2, 2)
+    castMagic(g, 0, 'Lash', { targets: [mine.id] })
+    settlePrompts(g)
+    expect(g.units[mine.id]?.damage).toBe(0)
+    expect(g.units[mine.id]?.tapped).toBe(false)
+  })
+  it('away from the Worrywart the same Lash does its 1 damage', () => {
+    const g = game()
+    const av = avatarOf(g, 0); av.x = 1; av.y = 0
+    sites(g, 0, [1, 0], [0, 0]); sites(g, 1, [3, 2])
+    const mine = summonCard(g, 0, 'Cave Trolls', 0, 0); mine.tapped = true
+    summonCard(g, 1, 'Tragedy Worrywart', 3, 2)
+    castMagic(g, 0, 'Lash', { targets: [mine.id] })
+    settlePrompts(g)
+    expect(g.units[mine.id]?.damage).toBe(1)
+  })
+})
+
 describe('12H #100 Tringh Constrictor can\'t constrict a Stealthed enemy', () => {
   it('the Draco Corvus is not offered', () => {
     const g = game()

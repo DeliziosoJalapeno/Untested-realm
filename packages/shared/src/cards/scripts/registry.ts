@@ -762,6 +762,10 @@ export interface CardScript {
    *  player's prevention SOURCES (the player orders them when ≥2 apply), and are skipped once damage is 0
    *  (so a consumable isn't wasted). Default (undefined) = a MODIFICATION. */
   damagePreventer?: boolean
+  /** this `damagePreventer` shelters EVERY unit it covers, enemies included (Tragedy Worrywart: "Units
+   *  nearby take no damage from Magic spells" — not "allies"). Without it a preventer only ever applies
+   *  to its controller's own units. */
+  preventsForEveryone?: boolean
   /** this carried `damagePreventer` only ever protects its own bearer (Plate of the Whale, Goswhit Helmet,
    *  Fourberie Knot), so it isn't one of the prevention sources for any other unit's damage */
   bearerOnlyPreventer?: boolean

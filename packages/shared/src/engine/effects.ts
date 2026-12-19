@@ -1252,7 +1252,8 @@ function collectPreventers(
   for (const o of Object.values(state.units)) {
     if (o.silenced || isDisabled(state, o)) continue // a disabled/silenced preventer (Tufted Turtles) can't shell up
     const sc = getScript(o.name)
-    if (sc?.damageModifier && sc.damagePreventer) addMod(o.name, o.id, o.controller)
+    // a preventer that covers everyone (Tragedy Worrywart) counts among the VICTIM's sources, whoever controls it
+    if (sc?.damageModifier && sc.damagePreventer) addMod(o.name, o.id, sc.preventsForEveryone ? unit.controller : o.controller)
   }
   for (const a of Object.values(state.artifacts)) {
     const sc = artScript(state, a) // a silenced artifact (Acid Rain) prevents nothing

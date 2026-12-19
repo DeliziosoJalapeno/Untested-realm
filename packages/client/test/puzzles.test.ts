@@ -169,3 +169,88 @@ describe('Redemption, the four-star puzzle', () => {
   })
 })
 
+describe('Plunder, the Captain Baldassare puzzle', () => {
+  const lesson = PUZZLES.find((p) => p.id === 'puzzle:plunder')!
+  const line = lesson.steps[0].solve!
+  const cardIn = (t: Tut, name: string) => t.g.players[0].hand.find((id) => t.g.cards[id]?.name === name)!
+  const siteAt = (t: Tut, x: number, y: number) => Object.values(t.g.sites).find((s) => s.x === x && s.y === y)!
+  const me = (t: Tut, a: Action) => expect(applyAction(t.g, 0, a).ok, JSON.stringify(a)).toBe(true)
+  /** my answer to whatever I am asked */
+  const foe = (t: Tut) => { while (t.g.prompts[0]?.player === 1) expect(applyAction(t.g, 1, foeMove(lesson, 0, t)).ok).toBe(true) }
+  const strike = (t: Tut, to: [number, number], target: { unit: string } | { site: string }): Action =>
+    ({ t: 'moveAttack', unitId: t.ids.cap, path: [{ x: to[0], y: to[1], region: 'surface' }], attack: target })
+  const cast = (t: Tut, name: string, targets?: string[]): Action => ({ t: 'castSpell', cardId: cardIn(t, name), casterId: t.ids.me, targets })
+  /** the published line up to (not including) the Captain's second attack */
+  const untapped = (t: Tut) => { me(t, line(t)!); foe(t); for (let i = 0; i < 3; i++) me(t, line(t)!) }
+
+  it('the win is forced, and only by attacking the Wasteland first', () => {
+    const t = lesson.build()
+    const s = new Solver(0)
+    expect(s.wins(t.g)).toBe(true)
+    const first = s.winningMoves(t.g)
+    expect(first).toHaveLength(1)
+    expect(first[0]).toMatchObject({ t: 'moveAttack', unitId: t.ids.cap, attack: { site: siteAt(t, 2, 2).id } })
+  })
+
+  it('the first attack plunders the top three, and Lash cannot reach the Captain from home', () => {
+    const t = lesson.build()
+    me(t, line(t)!); foe(t)
+    expect(t.g.players[0].hand.map((id) => t.g.cards[id].name).sort()).toEqual(['Blood Mana', 'Lash', 'Teleport'])
+    expect(t.g.players[0].mana).toBe(4) // enough for the Lash: it is the distance that stops it
+    expect(applyAction(cloneState(t.g), 0, cast(t, 'Lash', [t.ids.cap])).ok).toBe(false)
+    me(t, cast(t, 'Teleport', [t.ids.me, siteAt(t, 2, 1).id])); me(t, cast(t, 'Blood Mana'))
+    expect(applyAction(cloneState(t.g), 0, cast(t, 'Lash', [t.ids.cap])).ok).toBe(true)
+  })
+
+  it('next to my Worrywart the Lash untaps the Captain without hurting it', () => {
+    const t = lesson.build()
+    untapped(t)
+    expect(t.g.units[t.ids.cap]).toMatchObject({ x: 2, y: 2, tapped: false, damage: 1 })
+    expect(t.g.units[t.ids.me].life).toBe(1)
+    expect(t.g.players[0].mana).toBe(1)
+  })
+
+  it('the Valley first: the Lash hurts, the Worrywart finishes the Captain, and there is no win', () => {
+    const t = lesson.build()
+    me(t, strike(t, [3, 3], { site: siteAt(t, 3, 3).id })); foe(t)
+    expect(solve(t.g, 0)).toMatchObject({ win: false, capped: false })
+    me(t, cast(t, 'Teleport', [t.ids.me, siteAt(t, 3, 2).id])); me(t, cast(t, 'Blood Mana')); me(t, cast(t, 'Lash', [t.ids.cap]))
+    expect(t.g.units[t.ids.cap].damage).toBe(2)
+    me(t, strike(t, [2, 3], { unit: t.ids.foe })); foe(t)
+    expect(t.g.units[t.ids.cap]).toBeUndefined()
+    expect(t.g.winner).toBeNull()
+  })
+
+  it('Blood Mana before Teleport pays for the wrong spell', () => {
+    const t = lesson.build()
+    me(t, line(t)!); foe(t)
+    me(t, cast(t, 'Blood Mana'))
+    expect(solve(t.g, 0)).toMatchObject({ win: false, capped: false })
+  })
+
+  it('attacking my Avatar\'s site instead of my Avatar leaves the Worrywart alive, and Detonate does nothing beside it', () => {
+    const t = lesson.build()
+    untapped(t)
+    me(t, strike(t, [2, 3], { site: siteAt(t, 2, 3).id })); foe(t)
+    expect(t.g.units[t.ids.worry]).toBeTruthy()
+    expect(solve(t.g, 0)).toMatchObject({ win: false, capped: false })
+    me(t, cast(t, 'Detonate')); if (t.g.prompts[0]?.player === 0) me(t, { t: 'prompt', promptId: t.g.prompts[0].id, choice: [t.ids.cap] })
+    expect(t.g.units[t.ids.cap]).toBeUndefined()
+    expect(t.g.winner).toBeNull()
+  })
+
+  it('my defence: the Worrywart steps in front of my Avatar, dies, and the Captain lives to plunder Detonate', () => {
+    const t = lesson.build()
+    untapped(t)
+    me(t, line(t)!)
+    expect(foeMove(lesson, 0, t)).toMatchObject({ t: 'prompt', choice: [t.ids.worry] })
+    foe(t)
+    expect(t.g.winner).toBeNull()
+    expect(t.g.units[t.ids.worry]).toBeUndefined()
+    expect(t.g.units[t.ids.cap]).toMatchObject({ x: 2, y: 3, damage: 2 })
+    expect(t.g.players[0].hand.map((id) => t.g.cards[id].name).sort()).toEqual(['Detonate', 'Immolation', 'Kiss of Judas'])
+    me(t, line(t)!); me(t, line(t)!)
+    expect(t.g.winner).toBe(0)
+  })
+})
+

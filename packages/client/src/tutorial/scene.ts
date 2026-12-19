@@ -38,6 +38,8 @@ export interface Scene {
   /** cards put on top of your spellbook / atlas, first = top */
   topSpells?: string[]
   topSites?: string[]
+  /** cards put on top of the COACH's spellbook, first = top (a puzzle about what is up there) */
+  foeTopSpells?: string[]
   seed?: number
 }
 
@@ -98,6 +100,7 @@ export function scene(s: Scene): Tut {
   for (const name of s.foeHand ?? []) g.players[1].hand.push(card(g, 1, name))
   for (const name of [...(s.topSpells ?? [])].reverse()) g.players[0].spellbook.unshift(card(g, 0, name))
   for (const name of [...(s.topSites ?? [])].reverse()) g.players[0].atlas.unshift(card(g, 0, name))
+  for (const name of [...(s.foeTopSpells ?? [])].reverse()) g.players[1].spellbook.unshift(card(g, 1, name))
   g.players[0].mana = s.mana ?? Object.values(g.sites).filter((x) => x.controller === 0 && !x.isRubble).length
   if (s.life) s.life.forEach((n, i) => { g.units[g.players[i].avatarUnitId].life = n })
   for (const p of s.door ?? []) { const a = g.units[g.players[p].avatarUnitId]; a.life = 0; a.deathsDoor = true; a.doorTurn = 0 }

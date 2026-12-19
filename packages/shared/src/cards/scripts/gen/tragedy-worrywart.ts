@@ -4,6 +4,7 @@ import { nearbySquaresW } from '../../../engine/grid'
 // 'Units nearby take no damage from Magic spells.'
 registerScript('Tragedy Worrywart', {
   damagePreventer: true,
+  preventsForEveryone: true, // "Units nearby", not "allies nearby": it shelters the enemy's units too
   damagePreviewPure: true,
   damageModifier: (state, selfId, victim, amount, source) => {
     if (source?.kind !== 'magic') return amount
